@@ -28,7 +28,7 @@ function setup({ saveOk = true, confirm = true, valid = true, medications = [], 
     document, window: { addEventListener() {}, confirm: () => confirm, location: { reload: () => { reloads++; } } },
     fetch: async (url, options) => {
       calls.push({ url, options });
-      return { ok: url.endsWith('/draft') ? saveOk : true, redirected: false };
+      return { ok: saveOk, redirected: false };
     },
   });
   return { calls, handlers, status, get reloads() { return reloads; } };
@@ -50,11 +50,11 @@ test('invalid required fields prevent save and approval', async () => {
   assert.match(app.status.textContent, /الزامی/);
 });
 
-test('failed save prevents approval and reload', async () => {
+test('failed sign-off prevents reload', async () => {
   const app = setup({ saveOk: false });
   await app.handlers['approve-btn']();
   assert.equal(app.calls.length, 1);
-  assert.match(app.calls[0].url, /draft$/);
+  assert.match(app.calls[0].url, /approve$/);
   assert.equal(app.reloads, 0);
   assert.ok(app.status.textContent);
 });
@@ -63,11 +63,11 @@ test('cancelled confirmation sends nothing', async () => {
   await app.handlers['approve-btn']();
   assert.equal(app.calls.length, 0);
 });
-test('confirmed approval saves first, preserves flags and includes CSRF', async () => {
+test('confirmed approval submits the visible snapshot atomically and includes CSRF', async () => {
   const app = setup();
   await app.handlers['approve-btn']();
-  assert.equal(app.calls.length, 2);
-  assert.match(app.calls[1].url, /approve$/);
+  assert.equal(app.calls.length, 1);
+  assert.match(app.calls[0].url, /approve$/);
   assert.equal(app.reloads, 1);
   const saved = JSON.parse(JSON.parse(app.calls[0].options.body).edited);
   assert.deepEqual(saved.missing_or_ambiguous, ['نیاز به بررسی']);

@@ -40,14 +40,53 @@
           </label>
         <% } %>
 
-        <label>خلاصهٔ ویزیت (متن آزاد — ورودی صوتی در نسخهٔ بعد از طریق آپلود/STT اضافه می‌شود)
-          <textarea id="raw-input" name="raw_input" rows="8" required placeholder="مثلاً: بیمار دیابت نوع دو، قند ناشتا ۲۱۰ بود..."></textarea>
+        <% if (typeof outputTemplates !== 'undefined') { %>
+          <label>قالب یادداشت خروجی
+            <select name="output_template">
+              <option value="">قالب پیش‌فرض</option>
+              <% outputTemplates.forEach(template => { %><option value="<%= template.id %>"><%= template.label %></option><% }) %>
+            </select>
+          </label>
+        <% } %>
+        <% if (typeof ambientAvailable !== 'undefined' && ambientAvailable) { %>
+          <fieldset id="ambient-capture">
+            <legend>رونویسی گفتگوی ویزیت (اختیاری)</legend>
+            <p>حداکثر پنج دقیقه؛ صدا برای رونویسی به سرویس تنظیم‌شدهٔ کلینیک ارسال می‌شود. قبل از ثبت، متن را بررسی کنید.</p>
+            <label><input type="checkbox" data-consent /> بیمار و حاضران با ضبط و ارسال صدا برای رونویسی این جلسه موافق‌اند.</label>
+            <button type="button" data-start disabled>شروع ضبط</button>
+            <button type="button" data-stop disabled>توقف و رونویسی</button>
+            <button type="button" data-cancel disabled>لغو</button>
+            <p data-status role="status"></p>
+          </fieldset>
+        <% } %>
+        <label>خلاصهٔ ویزیت
+          <textarea id="raw-input" name="raw_input" rows="8" required maxlength="26000" placeholder="مثلاً: بیمار دیابت نوع دو، قند ناشتا ۲۱۰ بود..."></textarea>
         </label>
 
         <button type="submit">ثبت و ارسال به پایپ‌لاین ساخت‌دهی</button>
       </form>
+      <% if (typeof templateChecks !== 'undefined') { %>
+        <details>
+          <summary>ساخت یا به‌روزرسانی قالب خروجی شخصی</summary>
+          <% if (savedTemplates.length) { %>
+            <ul><% savedTemplates.forEach(template => { %><li><%= template.label %> — <%= template.checks.map(key => templateChecks[key]).join('، ') %></li><% }) %></ul>
+          <% } %>
+          <form method="post" action="/visit-output-templates">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+            <label>نام قالب <input name="label" maxlength="80" required /></label>
+            <fieldset><legend>مواردی که در یادداشت بررسی می‌شوند</legend>
+              <% Object.entries(templateChecks).forEach(([key, label]) => { %>
+                <label><input type="checkbox" name="checks" value="<%= key %>" /> <%= label %></label>
+              <% }) %>
+            </fieldset>
+            <p>ذخیره با همان نام، قالب قبلی را به‌روزرسانی می‌کند.</p>
+            <button type="submit">ذخیرهٔ قالب</button>
+          </form>
+        </details>
+      <% } %>
     <% } %>
   </main>
   <script src="/js/visit-new.js" defer></script>
+  <script src="/js/ambient.js" defer></script>
 </body>
 </html>

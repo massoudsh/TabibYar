@@ -8,7 +8,7 @@
   const csrf = document.querySelector('meta[name="csrf-token"]').content;
   let dirty = false;
   let busy = false;
-  form.addEventListener('input', () => { dirty = true; status.textContent = 'تغییرات ذخیره نشده'; });
+  form.addEventListener('input', markDirty);
   window.addEventListener('beforeunload', (event) => {
     if (dirty) { event.preventDefault(); event.returnValue = ''; }
   });
@@ -23,6 +23,8 @@
   };
   function markDirty() {
     dirty = true;
+    const notice = document.getElementById('evidence-stale');
+    if (notice) notice.hidden = false;
     status.textContent = 'تغییرات ذخیره نشده';
   }
   for (const editor of form.querySelectorAll('[data-editor]')) {
@@ -78,15 +80,15 @@
     };
   }
 
-  async function saveDraft() {
-    const res = await fetch(`/visits/${visitId}/draft`, {
+  async function submitNote(approve) {
+    const res = await fetch(`/visits/${visitId}/${approve ? 'approve' : 'draft'}`,  {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-Token': csrf },
       body: JSON.stringify({ edited: JSON.stringify(collectDraft()) }),
     });
-    if (!res.ok || res.redirected) throw new Error('ذخیره انجام نشد. ورود و داده‌ها را بررسی کنید.');
+    if (!res.ok || res.redirected) throw new Error(approve ? 'تأیید انجام نشد.' : 'ذخیره انجام نشد.');
     dirty = false;
-    status.textContent = 'ذخیره شد — ' + new Date().toLocaleTimeString('fa-IR');
+    window.location.reload();
   }
 
   async function perform(approve = false) {
@@ -95,21 +97,14 @@
       status.textContent = 'فیلدهای الزامی را تکمیل کنید.';
       return;
     }
-    if (approve && !window.confirm('محتوای بازبینی‌شده نهایی شود؟ ارسال پیامک اقدام جداگانه‌ای است.')) return;
+    if (approve && !window.confirm('صحت موارد علامت‌خورده، داروها، دوزها و پیگیری‌ها را بررسی کرده‌اید؟ با تأیید، همین نسخه نهایی می‌شود.')) return;
     busy = true;
     const fieldset = form.querySelector('fieldset');
     fieldset.disabled = true;
     const buttons = [document.getElementById('save-draft'), document.getElementById('approve-btn')];
     buttons.forEach(button => { button.disabled = true; });
     try {
-      await saveDraft();
-      if (approve) {
-        const response = await fetch(`/visits/${visitId}/approve`, {
-          method: 'POST', headers: { 'Accept': 'application/json', 'X-CSRF-Token': csrf },
-        });
-        if (!response.ok || response.redirected) throw new Error('تأیید انجام نشد. دوباره تلاش کنید.');
-        window.location.reload();
-      }
+      await submitNote(approve);
     } catch (error) {
       status.textContent = error.message;
     } finally {

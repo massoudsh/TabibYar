@@ -706,3 +706,16 @@ details p { white-space: pre-wrap; }
   body { background: #fff; }
   a { color: inherit; text-decoration: none; }
 }
+
+.review-workspace { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: var(--space-4); align-items: start; }
+.review-evidence { border: 1px solid var(--border); border-radius: var(--radius); padding: var(--space-3); overflow-wrap: anywhere; min-width: 0; }
+.review-evidence h2 { margin-top: 0; }
+.claim-list, .source-list { max-height: 22rem; overflow: auto; padding: var(--space-2) var(--space-4); }
+.claim-list a, .claim-check { display: block; }
+.claim-check { color: var(--warning-text); }
+.source-list li { padding: var(--space-1); }
+.source-list li:target { background: var(--color-primary-soft); outline: 2px solid var(--color-primary); }
+.clinical-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.export-section { border-bottom: 1px solid var(--border); margin-block: var(--space-3); }
+#ambient-capture { margin-block: var(--space-3); }
+@media (max-width: 800px) { .review-workspace { grid-template-columns: minmax(0, 1fr); } }

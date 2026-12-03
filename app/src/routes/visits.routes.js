@@ -1,6 +1,7 @@
 // اپیک ۲ — رابط وب برای ورود خلاصهٔ ویزیت (#7)، بازبینی پیش‌نویس (#8)،
 // خلاصهٔ تغییرات از ویزیت قبلی (#11)، ارسال پیامک پس از تأیید (#16).
-import { Router } from 'express';
+import { isDeepStrictEqual } from 'node:util';
+import { Router, raw } from 'express';
 import { pool } from '../db/pool.js';
 import { authenticate } from '../middleware/authenticate.js';
 import { writeAuditLog } from '../lib/audit.js';
@@ -11,8 +12,15 @@ import { getSMSProvider, buildPatientSummarySMS } from '../services/smsAdapter.j
 import { answerQuestion } from '../services/rag/ragAgent.js';
 import { getVisitTemplates } from '../services/prompts.js';
 import { AI_DRAFT_DISCLAIMER, DIFFERENTIAL_DIAGNOSIS_DISCLAIMER } from '../lib/disclaimers.js';
-import { linkEvidence } from '../services/evidence.js';
+import { approvedExportSections, buildReviewWorkspace } from '../services/reviewWorkspace.js';
+import { standardOutputTemplates, templateChecks, validTemplateChecks } from '../services/outputTemplates.js';
+import { ambientEnabled, getSTTProvider, validateAmbientWav } from '../services/sttAdapter.js';
 import { suggestCodes } from '../services/coding.js';
+
+function changedKeyFacts(before, after) {
+  return ['findings', 'medications', 'warnings', 'follow_up'].filter(key =>
+    !isDeepStrictEqual(before[key], after[key]));
+}
 
 export const visitsRouter = Router();
 visitsRouter.use(authenticate);
@@ -98,17 +106,58 @@ visitsRouter.get('/visits/new', async (req, res) => {
     'SELECT id, full_name FROM patients WHERE clinic_id = $1 ORDER BY full_name',
     [req.user.clinicId]
   );
+  const { rows: savedTemplates } = await pool.query(
+    'SELECT id, label, checks FROM visit_output_templates WHERE clinician_id = $1 ORDER BY label', [req.user.sub]
+  );
   res.render('visit-new', {
+    outputTemplates: [...standardOutputTemplates, ...savedTemplates],
+    savedTemplates, templateChecks, ambientAvailable: ambientEnabled(),
     patients,
     specialty: req.user.specialty,
     templates: getVisitTemplates(req.user.specialty),
   });
 });
 
+visitsRouter.post('/visit-output-templates', async (req, res) => {
+  const label = typeof req.body.label === 'string' ? req.body.label.trim() : '';
+  const checks = validTemplateChecks(req.body.checks);
+  if (!label || label.length > 80 || !checks.length) return res.status(400).send('نام و موارد قالب را بررسی کنید.');
+  await pool.query(`INSERT INTO visit_output_templates (clinician_id, label, checks) VALUES ($1, $2, $3)
+    ON CONFLICT (clinician_id, label) DO UPDATE SET checks = EXCLUDED.checks`, [req.user.sub, label, checks]);
+  res.redirect('/visits/new');
+});
+
+visitsRouter.post('/visits/ambient/:patientId', (req, res, next) => {
+  if (!ambientEnabled()) return res.status(404).json({ error: 'ضبط محیطی فعال نیست.' });
+  if (req.get('X-Recording-Consent') !== 'yes') return res.status(400).json({ error: 'رضایت جلسه الزامی است.' });
+  if (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(req.params.patientId)) {
+    return res.status(404).json({ error: 'بیمار یافت نشد.' });
+  }
+  next();
+}, raw({ type: 'audio/wav', limit: '10mb', inflate: false }), async (req, res) => {
+  if (!validateAmbientWav(req.body)) {
+    return res.status(400).json({ error: 'رضایت جلسه و صدای WAV معتبر الزامی است.' });
+  }
+  const { rows } = await pool.query(
+    'SELECT id, consent_recorded_at FROM patients WHERE id = $1 AND clinic_id = $2',
+    [req.params.patientId, req.user.clinicId]
+  );
+  if (!rows.length) return res.status(404).json({ error: 'بیمار یافت نشد.' });
+  if (!rows[0].consent_recorded_at) return res.status(409).json({ error: 'ابتدا رضایت بیمار را در پرونده ثبت کنید.' });
+  await writeAuditLog({ entityType: 'patient', entityId: rows[0].id, actorId: req.user.sub, action: 'viewed',
+    metadata: { source: 'ambient_transcription_requested', encounterConsent: true } });
+  try {
+    res.json(await getSTTProvider().transcribeEncounter(req.body));
+  } catch {
+    console.warn(JSON.stringify({ event: 'ambient_transcription_failed', requestId: req.requestId }));
+    res.status(502).json({ error: 'رونویسی انجام نشد. دوباره تلاش کنید یا یادداشت را دستی وارد کنید.' });
+  }
+});
+
 // ایشو #1/#6: ثبت ویزیت + قرار دادن درخواست ساخت‌دهی در صف پردازش ناهمزمان.
 visitsRouter.post('/visits', async (req, res) => {
   const { patient_id, raw_input } = req.body;
-  if (typeof patient_id !== 'string' || typeof raw_input !== 'string' || !raw_input.trim()) {
+  if (typeof patient_id !== 'string' || typeof raw_input !== 'string' || !raw_input.trim() || raw_input.length > 26_000) {
     return res.status(400).json({ error: 'patient_id و raw_input الزامی‌اند' });
   }
 
@@ -118,6 +167,20 @@ visitsRouter.post('/visits', async (req, res) => {
   );
   if (!patientRows.length) return res.status(404).json({ error: 'بیمار یافت نشد' });
 
+  const templateId = req.body.output_template;
+  let outputChecks;
+  if (templateId) {
+    const builtIn = standardOutputTemplates.find(template => template.id === templateId);
+    if (builtIn) outputChecks = builtIn.checks;
+    else {
+      if (typeof templateId !== 'string' || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(templateId)) {
+        return res.status(400).json({ error: 'قالب خروجی معتبر نیست.' });
+      }
+      const { rows } = await pool.query('SELECT checks FROM visit_output_templates WHERE id = $1 AND clinician_id = $2', [templateId, req.user.sub]);
+      if (!rows.length) return res.status(404).json({ error: 'قالب خروجی یافت نشد.' });
+      outputChecks = rows[0].checks;
+    }
+  }
   const client = await pool.connect();
   let visitId;
   try {
@@ -129,11 +192,12 @@ visitsRouter.post('/visits', async (req, res) => {
     visitId = visitRows[0].id;
     await client.query(`INSERT INTO clinical_notes (visit_id, raw_input) VALUES ($1, $2)`, [visitId, raw_input]);
     await writeAuditLog({ entityType: 'visit', entityId: visitId, action: 'created', actorId: req.user.sub }, client);
-    const previous = await getPreviousApprovedVisit(patient_id, visitId, client);
+    const previous = await getPreviousApprovedVisit(patient_id, visitId, client, req.user.sub);
     await enqueue('structure_visit', {
       visitId,
       specialty: req.user.specialty,
       rawInput: raw_input,
+      templateChecks: outputChecks,
       previousVisitSummary: previous?.approved_content?.patient_summary || null,
     }, new Date(), client);
     await client.query('COMMIT');
@@ -212,21 +276,36 @@ visitsRouter.get('/visits/:id/review', async (req, res) => {
   const visit = rows[0];
   if (!visit) return res.status(404).send('ویزیت یافت نشد');
 
-  const previous = await getPreviousApprovedVisit(visit.patient_id, visit.id);
-  const changesSincePrevious = diffVisits(visit.ai_draft, previous?.approved_content);
+  const previous = await getPreviousApprovedVisit(visit.patient_id, visit.id, pool, req.user.sub);
+  const currentNote = visit.status === 'approved' ? visit.approved_content : visit.ai_draft;
+  const changesSincePrevious = currentNote ? diffVisits(currentNote, previous?.approved_content) : { hasPrevious: false };
 
   await writeAuditLog({ entityType: 'visit', entityId: visit.id, action: 'viewed', actorId: req.user.sub });
 
-  const currentNote = visit.approved_content || visit.ai_draft;
   res.render('visit-review', {
     visit,
     changesSincePrevious,
-    // ارجاع هر بخش به جملهٔ متن خام (source-linking) و پیش‌نویس کدگذاری.
-    evidence: linkEvidence({ rawInput: visit.raw_input, note: currentNote }),
+    workspace: buildReviewWorkspace(visit.raw_input, currentNote, previous?.approved_content),
     codeSuggestions: suggestCodes(currentNote),
     disclaimer: AI_DRAFT_DISCLAIMER,
     ddxDisclaimer: DIFFERENTIAL_DIAGNOSIS_DISCLAIMER,
   });
+});
+
+visitsRouter.get('/visits/:id/export', async (req, res) => {
+  const { rows: [visit] } = await pool.query(`SELECT v.id, v.status, v.visit_date, v.patient_id,
+    cn.approved_content, cn.approved_at FROM visits v JOIN clinical_notes cn ON cn.visit_id = v.id
+    WHERE v.id = $1 AND v.clinician_id = $2`, [req.params.id, req.user.sub]);
+  if (!visit) return res.status(404).send('ویزیت یافت نشد');
+  if (visit.status !== 'approved' || !visit.approved_content) return res.status(409).send('فقط یادداشت تأییدشده قابل خروجی است.');
+  await writeAuditLog({ entityType: 'visit', entityId: visit.id, actorId: req.user.sub, action: 'viewed',
+    metadata: { source: 'approved_note_export', format: req.query.format === 'json' ? 'json' : 'clipboard_view' } });
+  if (req.query.format === 'json') {
+    res.attachment('tabibyar-approved-note.json');
+    return res.json({ schemaVersion: 1, visitId: visit.id, patientId: visit.patient_id,
+      visitDate: visit.visit_date, approvedAt: visit.approved_at, note: visit.approved_content });
+  }
+  res.render('visit-export', { visit, sections: approvedExportSections(visit.approved_content) });
 });
 
 // برگهٔ چاپی بیمار: نسخهٔ تأییدشده به زبان ساده، برای چاپ یا تحویل به بیمار.
@@ -313,6 +392,12 @@ visitsRouter.post('/visits/:id/draft', async (req, res) => {
 // ایشو #8 (نهایی) + #15: تأیید نهایی — approved_content فقط از این مسیر نوشته می‌شود
 // و هم‌زمان یک ردیف audit با action='approved' درج می‌گردد (طبق قاعدهٔ schema.sql).
 visitsRouter.post('/visits/:id/approve', async (req, res) => {
+  let edited;
+  if (req.body?.edited !== undefined) {
+    try { edited = JSON.parse(req.body.edited); }
+    catch { return res.status(400).json({ error: 'ساختار ویرایش نامعتبر است.' }); }
+    if (!validateStructuredNote(edited).valid) return res.status(400).json({ error: 'ساختار ویرایش نامعتبر است.' });
+  }
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
@@ -330,7 +415,7 @@ visitsRouter.post('/visits/:id/approve', async (req, res) => {
       await client.query('ROLLBACK');
       return res.status(409).json({ error: 'پیش‌نویس آمادهٔ تأیید نیست' });
     }
-    const approvedContent = rows[0].ai_draft;
+    const approvedContent = edited ?? rows[0].ai_draft;
     const { valid, errors } = validateStructuredNote(approvedContent);
     if (!valid) {
       await client.query('ROLLBACK');
@@ -349,7 +434,8 @@ visitsRouter.post('/visits/:id/approve', async (req, res) => {
       );
     }
     await writeAuditLog(
-      { entityType: 'visit', entityId: req.params.id, action: 'approved', actorId: req.user.sub },
+      { entityType: 'visit', entityId: req.params.id, action: 'approved', actorId: req.user.sub,
+        metadata: { changedKeyFactSectionsAtSignoff: changedKeyFacts(rows[0].ai_draft, approvedContent) } },
       client
     );
     await client.query('COMMIT');

@@ -11,8 +11,8 @@ import { writeAuditLog } from '../lib/audit.js';
 const POLL_INTERVAL_MS = Number(process.env.QUEUE_POLL_INTERVAL_MS || 2000);
 
 async function handleStructureVisit(job) {
-  const { visitId, specialty, rawInput, previousVisitSummary } = job.payload;
-  const draft = await structureVisit({ specialty, rawInput, previousVisitSummary });
+  const { visitId, specialty, rawInput, previousVisitSummary, templateChecks } = job.payload;
+  const draft = await structureVisit({ specialty, rawInput, previousVisitSummary, templateChecks });
   // ایشو #28: بعد از ساخت‌دهی موفق، دستیار RAG نکات مرتبط از پایگاه دانش داخلی را
   // پیوست می‌کند (بدون تشخیص/تجویز) تا در صفحهٔ بازبینی به پزشک نمایش داده شود.
   const ragInsights = await getGroundedInsights({ specialty, structuredNote: draft });

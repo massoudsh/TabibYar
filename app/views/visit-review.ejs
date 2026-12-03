@@ -17,10 +17,12 @@
 
     <%- include('partials/disclaimer', { text: disclaimer }) %>
 
+    <% if (!visit.ai_draft) { %>
     <details>
       <summary>متن خام ثبت‌شده توسط پزشک</summary>
       <p><%= visit.raw_input %></p>
     </details>
+    <% } %>
 
     <% if (changesSincePrevious.hasPrevious) { %>
       <section class="changes-box">
@@ -63,22 +65,16 @@
         </section>
       <% } %>
 
+      <div class="review-workspace">
       <form id="draft-form" data-visit-id="<%= visit.id %>" data-original="<%= JSON.stringify(d) %>">
         <fieldset <%= visit.status === 'approved' ? 'disabled' : '' %>>
         <legend>محتوای ویزیت</legend>
-        <% const sectionEvidence = function(name) { return evidence && evidence[name]; }; %>
         <label>شرح‌حال (history)
           <textarea name="history" rows="3"><%= d.history %></textarea>
         </label>
-        <% if (sectionEvidence('history')) { %>
-          <p class="evidence"><span class="evidence-label">منبع در متن شما:</span> «<%= sectionEvidence('history').quote %>»</p>
-        <% } %>
         <label>یافته‌ها (findings)
           <textarea name="findings" rows="2"><%= d.findings %></textarea>
         </label>
-        <% if (sectionEvidence('findings')) { %>
-          <p class="evidence"><span class="evidence-label">منبع در متن شما:</span> «<%= sectionEvidence('findings').quote %>»</p>
-        <% } %>
         <label class="ddx-label">
           تشخیص‌های احتمالی <span class="badge-draft" title="<%= ddxDisclaimer %>">پیش‌نویس</span>
           <textarea name="differential_diagnosis_draft" rows="2"><%= (d.differential_diagnosis_draft || []).join('\n') %></textarea>
@@ -86,9 +82,6 @@
         <label>برنامهٔ درمان (treatment_plan)
           <textarea name="treatment_plan" rows="2"><%= d.treatment_plan %></textarea>
         </label>
-        <% if (sectionEvidence('treatment_plan')) { %>
-          <p class="evidence"><span class="evidence-label">منبع در متن شما:</span> «<%= sectionEvidence('treatment_plan').quote %>»</p>
-        <% } %>
         <section data-editor="medications" aria-label="داروها">
           <h2>داروها</h2>
           <div data-rows>
@@ -128,6 +121,8 @@
         </fieldset>
         <p id="save-status" role="status" aria-live="polite"></p>
       </form>
+      <%- include('partials/review-workspace', { workspace, rawInput: visit.raw_input }) %>
+      </div>
 
       <% if (codeSuggestions && codeSuggestions.length) { %>
         <section class="coding-box" aria-labelledby="coding-heading">
@@ -150,7 +145,8 @@
 
       <% if (visit.status === 'approved') { %>
         <p class="handout-link">
-          <a href="/visits/<%= visit.id %>/handout">برگهٔ چاپی بیمار</a>
+          <a href="/visits/<%= visit.id %>/handout">برگهٔ چاپی بیمار</a> ·
+          <a href="/visits/<%= visit.id %>/export">خروجی یادداشت تأییدشده</a>
         </p>
         <form method="post" action="/visits/<%= visit.id %>/send-sms">
           <input type="hidden" name="_csrf" value="<%= csrfToken %>" />

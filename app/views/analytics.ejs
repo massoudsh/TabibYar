@@ -30,6 +30,7 @@
       <article class="metric-card">
         <span class="metric-label">میانگین زمان تأیید</span>
         <strong class="metric-value"><%= Math.round(metrics.average_approval_minutes) %> دقیقه</strong>
+        <p>میانه: <%= Math.round(metrics.median_approval_minutes ?? 0) %> دقیقه</p>
       </article>
       <article class="metric-card">
         <span class="metric-label">پیامک ارسال‌شده</span>

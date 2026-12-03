@@ -10,6 +10,7 @@ x-app: &app
     ENCRYPTION_KEY: ${ENCRYPTION_KEY:?Set a base64 encoded 32-byte ENCRYPTION_KEY}
     MODEL_PROVIDER: mock
     STT_PROVIDER: ${STT_PROVIDER:-mock}
+    AMBIENT_CAPTURE_ENABLED: ${AMBIENT_CAPTURE_ENABLED:-false}
     STT_API_URL: http://stt:8000/transcribe
     SMS_PROVIDER: mock
   init: true

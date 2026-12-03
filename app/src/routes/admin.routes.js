@@ -27,6 +27,9 @@ adminRouter.get('/admin/analytics', async (req, res) => {
        (SELECT AVG(EXTRACT(EPOCH FROM (cn.approved_at - v.created_at)) / 60)
         FROM clinical_notes cn JOIN clinic_visits v ON v.id = cn.visit_id
         WHERE cn.approved_at >= now() - INTERVAL '30 days') AS average_approval_minutes,
+       (SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY EXTRACT(EPOCH FROM (cn.approved_at - v.created_at)) / 60)
+        FROM clinical_notes cn JOIN clinic_visits v ON v.id = cn.visit_id
+        WHERE cn.approved_at >= now() - INTERVAL '30 days') AS median_approval_minutes,
        (SELECT COUNT(*) FROM audit_logs al JOIN clinic_visits v ON v.id = al.entity_id
         WHERE al.entity_type = 'visit' AND al.action = 'sent_to_patient'
           AND al.created_at >= now() - INTERVAL '30 days') AS sms_sent_last_30_days,

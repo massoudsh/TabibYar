@@ -1,0 +1,35 @@
+<aside class="review-evidence" aria-labelledby="review-evidence-heading">
+  <h2 id="review-evidence-heading">بازبینی منبع</h2>
+  <p>فقط تطبیق لفظی نمایش داده می‌شود. نبود تطبیق یعنی این مورد را دستی بررسی کنید؛ تطبیق هم به‌معنی تأیید بالینی نیست.</p>
+  <p id="evidence-stale" role="status" hidden>این شواهد و تغییرات برای آخرین نسخهٔ ذخیره‌شده‌اند؛ بعد از ذخیره صفحه را تازه کنید.</p>
+  <% if (workspace.changes.length) { %>
+    <details open><summary>تفاوت دارو و پیگیری با یادداشت قبلی</summary>
+      <% workspace.changes.forEach(change => { %>
+        <h3><%= change.title %></h3>
+        <ul>
+          <% change.removed.forEach(text => { %><li>در یادداشت قبلی: <%= text %></li><% }) %>
+          <% change.added.forEach(text => { %><li>در یادداشت فعلی: <%= text %></li><% }) %>
+        </ul>
+      <% }) %>
+    </details>
+  <% } %>
+  <% if (workspace.claims.length) { %>
+    <ol class="claim-list">
+      <% workspace.claims.forEach(claim => { %>
+        <li class="evidence" dir="auto">
+          <strong><%= claim.title %>:</strong> <%= claim.text %>
+          <% if (claim.source >= 0) { %>
+            <a href="#source-<%= claim.source %>">مشاهدهٔ قطعهٔ منبع</a>
+          <% } else { %>
+            <span class="claim-check">نیازمند بررسی — تطبیق لفظی پیدا نشد</span>
+          <% } %>
+        </li>
+      <% }) %>
+    </ol>
+  <% } %>
+  <h3>قطعه‌های متن منبع</h3>
+  <ol class="source-list">
+    <% workspace.sources.forEach((source, index) => { %><li tabindex="-1" id="source-<%= index %>" dir="auto"><%= source %></li><% }) %>
+  </ol>
+  <details><summary>متن کامل و بدون تغییر</summary><p dir="auto" class="clinical-text"><%= rawInput %></p></details>
+</aside>

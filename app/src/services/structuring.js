@@ -80,7 +80,7 @@ async function openAICompatibleCompletion({ systemPrompt, userPrompt }) {
  * @param {{ specialty: string, rawInput: string, previousVisitSummary?: string }} input
  * @returns {Promise<object>} خروجی معتبر مطابق structuredNote.schema.json
  */
-export async function structureVisit({ specialty, rawInput, previousVisitSummary }) {
+export async function structureVisit({ specialty, rawInput, previousVisitSummary, templateChecks }) {
   if (!rawInput || !rawInput.trim()) {
     throw new Error('rawInput خالی است — چیزی برای ساخت‌دهی وجود ندارد');
   }
@@ -90,7 +90,7 @@ export async function structureVisit({ specialty, rawInput, previousVisitSummary
   if (provider === 'mock') {
     raw = await mockCompletion({ rawInput });
   } else if (provider === 'openai') {
-    const systemPrompt = buildSystemPrompt(specialty);
+    const systemPrompt = buildSystemPrompt(specialty, templateChecks);
     const userPrompt = buildUserPrompt({ rawInput, previousVisitSummary });
     raw = await openAICompatibleCompletion({ systemPrompt, userPrompt });
   } else {

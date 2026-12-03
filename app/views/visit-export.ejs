@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>خروجی یادداشت تأییدشده — طبیب‌یار</title>
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+  <%- include('partials/header') %>
+  <main id="main-content" class="card glass-strong">
+    <h1>خروجی یادداشت تأییدشده</h1>
+    <p>مقصد و بیمار را پیش از چسباندن بررسی کنید؛ این صفحه چیزی به سامانهٔ دیگری نمی‌فرستد.</p>
+    <a href="/visits/<%= visit.id %>/export?format=json">دریافت فایل JSON</a> ·
+    <a href="/visits/<%= visit.id %>/review">بازگشت به ویزیت</a>
+    <section id="export-sections">
+      <% sections.forEach(section => { %>
+        <div class="export-section" data-export-section>
+          <label><input type="checkbox" checked /> <span><%= section.title %></span></label>
+          <p class="clinical-text" dir="auto"><%= section.text %></p>
+        </div>
+      <% }) %>
+      <% if (sections.length) { %>
+        <button type="button" data-copy>کپی بخش‌های انتخاب‌شده</button>
+        <p data-copy-status role="status"></p>
+        <label data-copy-fallback hidden>متن برای کپی دستی<textarea readonly rows="8"></textarea></label>
+      <% } else { %><p>بخشی برای کپی وجود ندارد.</p><% } %>
+    </section>
+  </main>
+  <script src="/js/visit-export.js" defer></script>
+</body>
+</html>

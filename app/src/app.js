@@ -48,7 +48,7 @@ export function createApp() {
     next();
   });
   app.use(express.static(path.join(__dirname, '../public')));
-  app.use(express.urlencoded({ extended: false, limit: '100kb' }));
+  app.use(express.urlencoded({ extended: false, limit: '350kb' }));
   app.use(express.json({ limit: '100kb' }));
   app.use(securityMiddleware());
   app.use(csrfProtection);

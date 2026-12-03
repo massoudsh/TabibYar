@@ -25,15 +25,17 @@ function findRecurringComplaints(currentHistory, previousHistory) {
 /**
  * آخرین ویزیت approved قبل از ویزیت فعلی همان بیمار را برمی‌گرداند (یا null).
  */
-export async function getPreviousApprovedVisit(patientId, currentVisitId, database = pool) {
+export async function getPreviousApprovedVisit(patientId, currentVisitId, database = pool, clinicianId = null) {
   const { rows } = await database.query(
     `SELECT v.id AS visit_id, v.visit_date, cn.approved_content
      FROM visits v
      JOIN clinical_notes cn ON cn.visit_id = v.id
      WHERE v.patient_id = $1 AND v.id != $2 AND v.status = 'approved'
+       AND v.visit_date <= (SELECT visit_date FROM visits WHERE id = $2)
+       AND ($3::uuid IS NULL OR v.clinician_id = $3)
      ORDER BY v.visit_date DESC
      LIMIT 1`,
-    [patientId, currentVisitId]
+    [patientId, currentVisitId, clinicianId]
   );
   return rows[0] || null;
 }

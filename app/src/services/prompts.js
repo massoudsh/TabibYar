@@ -3,6 +3,8 @@
 // System prompt پایه از docs/prompts/structuring-prompt.md می‌آید؛ اینجا فقط بخش
 // اختصاصی هر تخصص (نکاتی که مدل باید در آن تخصص خاص رعایت کند) اضافه می‌شود.
 
+import { outputTemplateGuidance } from './outputTemplates.js';
+
 export const BASE_SYSTEM_PROMPT = `تو یک دستیار مستندسازی بالینی هستی که به پزشکان ایرانی کمک می‌کنی خلاصهٔ ویزیت را
 به یک یادداشت پرونده‌ی ساختاریافته تبدیل کنی.
 
@@ -14,7 +16,7 @@ export const BASE_SYSTEM_PROMPT = `تو یک دستیار مستندسازی ب�
    یا ناقص است، آن فیلد را خالی بگذار و در "missing_or_ambiguous" ذکر کن.
 ۴. خروجی تو فقط و فقط یک JSON معتبر مطابق schema زیر است. هیچ متن قبل یا بعد از
    JSON ننویس.
-۵. ورودی ممکن است نیمه‌رسمی و آمیخته با اصطلاحات لاتین/انگلیسی باشد؛ این را به‌عنوان
+۵. در گفتگوی چندنفره، گزارش بیمار/همراه را از یافته و نظر پزشک جدا نگه دار؛ نقش نامشخص را حدس نزن. ورودی ممکن است نیمه‌رسمی و آمیخته با اصطلاحات لاتین/انگلیسی باشد؛ این را به‌عنوان
    ورودی طبیعی بپذیر و به فارسی روان در خروجی تبدیل کن، مگر نام دارو/واحد بالینی که
    باید عیناً حفظ شود.
 ۶. فیلد "patient_summary" باید به زبان کاملاً ساده و بدون اصطلاح فنی نوشته شود.
@@ -52,14 +54,14 @@ export function getVisitTemplates(specialty) {
   return VISIT_TEMPLATES[specialty] || [];
 }
 
-export function buildSystemPrompt(specialty) {
+export function buildSystemPrompt(specialty, templateChecks) {
   const guidance = SPECIALTY_GUIDANCE[specialty];
   if (!guidance) {
     throw new Error(
       `تخصص "${specialty}" در فاز اول پشتیبانی نمی‌شود. تخصص‌های فعلی: ${Object.keys(SPECIALTY_GUIDANCE).join(', ')}`
     );
   }
-  return `${BASE_SYSTEM_PROMPT}\n${guidance}`;
+  return `${BASE_SYSTEM_PROMPT}\n${guidance}${outputTemplateGuidance(templateChecks)}`;
 }
 
 export function buildUserPrompt({ rawInput, previousVisitSummary }) {

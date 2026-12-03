@@ -100,7 +100,8 @@ test('all screens render with empty fixtures and shared security locals', async 
     'visit-new': { patients: [], specialty: 'internal_medicine', templates: [{ label: 'قالب', text: '</script><script>bad()</script>' }] },
     'follow-ups': { followUps: [] },
     analytics: { metrics: { visits_last_30_days: 0, approved_notes_last_30_days: 0, unchanged_approvals_last_30_days: 0, average_approval_minutes: 0, sms_sent_last_30_days: 0, follow_ups_completed: 0, follow_ups_total: 0 } },
-    'visit-review': { visit: { id: 'synthetic', status: 'draft', ai_draft: null }, changesSincePrevious: { hasPrevious: false }, disclaimer: 'پیش‌نویس', ddxDisclaimer: 'پیش‌نویس', evidence: {}, codeSuggestions: [] },
+    'visit-review': { visit: { id: 'synthetic', status: 'draft', ai_draft: null }, changesSincePrevious: { hasPrevious: false }, disclaimer: 'پیش‌نویس', ddxDisclaimer: 'پیش‌نویس', workspace: { claims: [], changes: [], sources: [] }, codeSuggestions: [] },
+    'visit-export': { visit: { id: 'synthetic' }, sections: [{ title: 'شرح‌حال', text: '<script>bad()</script>' }] },
     'visit-handout': { visit: { id: 'synthetic', patient_name: 'آزمایشی', clinic_name: 'کلینیک', clinician_name: 'پزشک', visit_date: '2026-11-14', approved_content: { patient_summary: 'خلاصه', medications: [], warnings: [] } }, followUps: [] },
   };
   for (const [name, data] of Object.entries(fixtures)) {
@@ -121,10 +122,10 @@ test('all screens render with empty fixtures and shared security locals', async 
   const reviewed = await ejs.renderFile(`${views}visit-review.ejs`, {
     ...common, ...fixtures['visit-review'],
     visit: { id: 'synthetic', status: 'draft', ai_draft: { history: 'شرح حال', findings: 'یافته', treatment_plan: 'درمان', patient_summary: 'خلاصه' } },
-    evidence: { history: { quote: 'بیمار از دو هفته پیش سرفه دارد', sentenceIndex: 0, score: 3 } },
+    workspace: { claims: [{ title: 'شرح‌حال', text: 'سرفه', source: 0 }], changes: [], sources: ['بیمار از دو هفته پیش سرفه دارد'] },
     codeSuggestions: [{ code: 'J45.9', label: 'آسم، نامشخص', matched: ['سرفه'] }],
   });
-  assert.match(reviewed, /class="evidence"/);
+  assert.match(reviewed, /href="#source-0"/);
   assert.match(reviewed, /بیمار از دو هفته پیش سرفه دارد/);
   assert.match(reviewed, /class="coding-box"/);
   assert.match(reviewed, /J45\.9/);

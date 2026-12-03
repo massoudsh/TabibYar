@@ -40,7 +40,11 @@ def health():
 
 @app.post("/transcribe")
 async def transcribe(request: Request):
-    audio_bytes = await request.body()
+    audio_bytes = bytearray()
+    async for chunk in request.stream():
+        audio_bytes.extend(chunk)
+        if len(audio_bytes) > 10 * 1024 * 1024:
+            raise HTTPException(status_code=413, detail="Audio is too large")
     if not audio_bytes:
         raise HTTPException(status_code=400, detail="بدنهٔ درخواست خالی است")
 
@@ -55,6 +59,9 @@ async def transcribe(request: Request):
     if audio.ndim > 1:
         audio = audio.mean(axis=1)
 
+    if not 0 < len(audio) <= sample_rate * 300:
+        raise HTTPException(status_code=400, detail="Audio must be between zero and five minutes")
+
     if sample_rate != TARGET_SR:
         audio = librosa.resample(audio.astype(np.float32), orig_sr=sample_rate, target_sr=TARGET_SR)
 
@@ -62,11 +69,15 @@ async def transcribe(request: Request):
     model = _state["model"]
     device = _state["device"]
 
-    inputs = processor(audio, sampling_rate=TARGET_SR, return_tensors="pt")
-    input_features = inputs.input_features.to(device)
+    if not 0 < len(audio) <= TARGET_SR * 300:
+        raise HTTPException(status_code=400, detail="Audio must be between zero and five minutes")
 
-    with torch.no_grad():
-        predicted_ids = model.generate(input_features, language="fa", task="transcribe")
-
-    text = processor.batch_decode(predicted_ids, skip_special_tokens=True)[0].strip()
-    return {"text": text}
+    # Whisper's feature window is 30 seconds; do not silently discard the rest of the encounter.
+    text = []
+    window = TARGET_SR * 25
+    with torch.inference_mode():
+        for start in range(0, len(audio), window):
+            inputs = processor(audio[start:start + window], sampling_rate=TARGET_SR, return_tensors="pt")
+            predicted_ids = model.generate(inputs.input_features.to(device), language="fa", task="transcribe")
+            text.append(processor.batch_decode(predicted_ids, skip_special_tokens=True)[0].strip())
+    return {"text": "\n".join(filter(None, text))}
