@@ -101,7 +101,7 @@ test('all screens render with empty fixtures and shared security locals', async 
     'follow-ups': { followUps: [] },
     analytics: { metrics: { visits_last_30_days: 0, approved_notes_last_30_days: 0, unchanged_approvals_last_30_days: 0, average_approval_minutes: 0, sms_sent_last_30_days: 0, follow_ups_completed: 0, follow_ups_total: 0 } },
     'visit-review': { visit: { id: 'synthetic', status: 'draft', ai_draft: null }, changesSincePrevious: { hasPrevious: false }, disclaimer: 'پیش‌نویس', ddxDisclaimer: 'پیش‌نویس', workspace: { claims: [], changes: [], sources: [] }, codeSuggestions: [] },
-    'visit-export': { visit: { id: 'synthetic' }, sections: [{ title: 'شرح‌حال', text: '<script>bad()</script>' }] },
+    'visit-export': { visit: { id: 'synthetic' }, sections: [{ title: 'شرح‌حال', text: '<script>bad()</script>' }, { title: 'داروها', text: 'دارو' }] },
     'visit-handout': { visit: { id: 'synthetic', patient_name: 'آزمایشی', clinic_name: 'کلینیک', clinician_name: 'پزشک', visit_date: '2026-11-14', approved_content: { patient_summary: 'خلاصه', medications: [], warnings: [] } }, followUps: [] },
   };
   for (const [name, data] of Object.entries(fixtures)) {
@@ -147,6 +147,23 @@ test('all screens render with empty fixtures and shared security locals', async 
   assert.match(briefHistory, /آزمایش قند ناشتا/);
   assert.match(briefHistory, /class="timeline"/);
   assert.match(briefHistory, /تأیید نهایی/);
+  const picker = await ejs.renderFile(`${views}visit-new.ejs`, {
+    ...common, ...fixtures['visit-new'],
+    patients: Array.from({ length: 12 }, (_, index) => ({ id: `p${index}`, full_name: `بیمار ${index}` })),
+  });
+  assert.match(picker, /data-filter-target="patient_id"/);
+  assert.match(picker, /aria-controls="patient_id"/);
+  assert.match(picker, /<select id="patient_id" name="patient_id" required>/);
+  const shortPicker = await ejs.renderFile(`${views}visit-new.ejs`, { ...common, ...fixtures['visit-new'], patients: [{ id: 'p1', full_name: 'آزمایشی' }] });
+  assert.doesNotMatch(shortPicker, /data-filter-target="patient_id"/);
+  const consentForm = await ejs.renderFile(`${views}patient-new.ejs`, { ...common, ...fixtures['patient-new'] });
+  assert.match(consentForm, /class="check-card"/);
+  assert.match(consentForm, /<select id="consent_channel" name="consent_channel">/);
+  const exportPicker = await ejs.renderFile(`${views}visit-export.ejs`, { ...common, ...fixtures['visit-export'] });
+  assert.match(exportPicker, /class="check-card export-choice"/);
+  assert.match(exportPicker, /data-select-all/);
+  assert.match(exportPicker, /data-select-none/);
+  assert.doesNotMatch(exportPicker, /<script>bad/);
   const approvedHandout = await ejs.renderFile(`${views}visit-review.ejs`, {
     ...common, ...fixtures['visit-review'],
     visit: { id: 'v1', status: 'approved', ai_draft: { history: 'approved snapshot' }, approved_content: { history: 'approved snapshot' } },

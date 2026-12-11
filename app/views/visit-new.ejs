@@ -20,13 +20,22 @@
     <% } else { %>
       <form method="post" action="/visits">
     <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
-        <label>بیمار
-          <select name="patient_id" required>
+        <div class="field">
+          <label for="patient_id">بیمار</label>
+          <% if (patients.length > 8) { %>
+            <input type="search" id="patient-filter" class="select-filter" autocomplete="off"
+              data-filter-target="patient_id" data-filter-status="patient-filter-status"
+              aria-controls="patient_id" aria-label="جست‌وجوی نام بیمار" placeholder="جست‌وجوی نام بیمار…" />
+          <% } %>
+          <select id="patient_id" name="patient_id" required>
             <% patients.forEach(function(p) { %>
               <option value="<%= p.id %>"><%= p.full_name %></option>
             <% }) %>
           </select>
-        </label>
+          <p class="field-hint" id="patient-filter-status" role="status" aria-live="polite">
+            <% if (patients.length > 8) { %>برای پیدا کردن سریع، بخشی از نام بیمار را بنویسید.<% } %>
+          </p>
+        </div>
         <a href="/patients/new">+ بیمار جدید</a>
 
         <% if (templates.length) { %>
@@ -52,7 +61,7 @@
           <fieldset id="ambient-capture">
             <legend>رونویسی گفتگوی ویزیت (اختیاری)</legend>
             <p>حداکثر پنج دقیقه؛ صدا برای رونویسی به سرویس تنظیم‌شدهٔ کلینیک ارسال می‌شود. قبل از ثبت، متن را بررسی کنید.</p>
-            <label><input type="checkbox" data-consent /> بیمار و حاضران با ضبط و ارسال صدا برای رونویسی این جلسه موافق‌اند.</label>
+            <label class="check-card"><input type="checkbox" data-consent /> <span>بیمار و حاضران با ضبط و ارسال صدا برای رونویسی این جلسه موافق‌اند.</span></label>
             <button type="button" data-start disabled>شروع ضبط</button>
             <button type="button" data-stop disabled>توقف و رونویسی</button>
             <button type="button" data-cancel disabled>لغو</button>
@@ -75,9 +84,11 @@
             <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
             <label>نام قالب <input name="label" maxlength="80" required /></label>
             <fieldset><legend>مواردی که در یادداشت بررسی می‌شوند</legend>
-              <% Object.entries(templateChecks).forEach(([key, label]) => { %>
-                <label><input type="checkbox" name="checks" value="<%= key %>" /> <%= label %></label>
-              <% }) %>
+              <div class="check-grid">
+                <% Object.entries(templateChecks).forEach(([key, label]) => { %>
+                  <label class="check-card"><input type="checkbox" name="checks" value="<%= key %>" /> <span><%= label %></span></label>
+                <% }) %>
+              </div>
             </fieldset>
             <p>ذخیره با همان نام، قالب قبلی را به‌روزرسانی می‌کند.</p>
             <button type="submit">ذخیرهٔ قالب</button>
@@ -86,6 +97,7 @@
       <% } %>
     <% } %>
   </main>
+  <script src="/js/select-filter.js" defer></script>
   <script src="/js/visit-new.js" defer></script>
   <script src="/js/ambient.js" defer></script>
 </body>

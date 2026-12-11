@@ -14,9 +14,15 @@
     <a href="/visits/<%= visit.id %>/export?format=json">دریافت فایل JSON</a> ·
     <a href="/visits/<%= visit.id %>/review">بازگشت به ویزیت</a>
     <section id="export-sections">
+      <% if (sections.length > 1) { %>
+        <div class="export-pick-actions">
+          <button type="button" class="button-link" data-select-all>انتخاب همه</button>
+          <button type="button" class="button-link" data-select-none>هیچ‌کدام</button>
+        </div>
+      <% } %>
       <% sections.forEach(section => { %>
         <div class="export-section" data-export-section>
-          <label><input type="checkbox" checked /> <span><%= section.title %></span></label>
+          <label class="check-card export-choice"><input type="checkbox" checked /> <span><%= section.title %></span></label>
           <p class="clinical-text" dir="auto"><%= section.text %></p>
         </div>
       <% }) %>

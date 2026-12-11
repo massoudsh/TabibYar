@@ -20,17 +20,18 @@
       <section class="consent-box">
         <h2>رضایت‌نامه</h2>
         <p><%= consentText %></p>
-        <label class="checkbox">
+        <label class="check-card">
           <input type="checkbox" name="consent_given" value="1" />
-          بیمار متن بالا را خوانده و رضایت می‌دهد
+          <span>بیمار متن بالا را خوانده و رضایت می‌دهد</span>
         </label>
-        <label>نحوهٔ اخذ رضایت
-          <select name="consent_channel">
+        <div class="field">
+          <label for="consent_channel">نحوهٔ اخذ رضایت</label>
+          <select id="consent_channel" name="consent_channel">
             <option value="in_person">حضوری</option>
             <option value="verbal">شفاهی</option>
             <option value="sms">پیامکی</option>
           </select>
-        </label>
+        </div>
       </section>
 
       <button type="submit">ثبت بیمار</button>

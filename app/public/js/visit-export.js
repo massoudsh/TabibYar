@@ -3,6 +3,10 @@
   const button = panel?.querySelector('[data-copy]');
   if (!button) return;
   const status = panel.querySelector('[data-copy-status]');
+  const boxes = [...panel.querySelectorAll('[data-export-section] input')];
+  const choose = checked => boxes.forEach(box => { box.checked = checked; });
+  panel.querySelector('[data-select-all]')?.addEventListener('click', () => choose(true));
+  panel.querySelector('[data-select-none]')?.addEventListener('click', () => choose(false));
   const fallback = panel.querySelector('[data-copy-fallback]');
   button.addEventListener('click', async () => {
     fallback.hidden = true;
