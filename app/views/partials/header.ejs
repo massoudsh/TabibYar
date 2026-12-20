@@ -12,6 +12,7 @@
       <a href="/dashboard" <%- current === 'dashboard' ? 'aria-current="page"' : '' %>>داشبورد</a>
       <a href="/visits/new" <%- current === 'visits-new' ? 'aria-current="page"' : '' %>>ویزیت جدید</a>
       <a href="/patients" <%- current === 'patients' ? 'aria-current="page"' : '' %>>بیماران</a>
+      <a href="/appointments" <%- current === 'appointments' ? 'aria-current="page"' : '' %>>نوبت‌ها</a>
       <a href="/follow-ups" <%- current === 'follow-ups' ? 'aria-current="page"' : '' %>>پیگیری‌ها</a>
       <% if (user?.role === 'admin') { %><a href="/admin/analytics" <%- current === 'analytics' ? 'aria-current="page"' : '' %>>شاخص‌ها</a><% } %>
     </nav>
@@ -35,6 +36,10 @@
   <a href="/follow-ups" <%- current === 'follow-ups' ? 'aria-current="page"' : '' %>>
     <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8.5"/><path d="M8 12.3l2.6 2.6L16 9.5"/></svg>
     پیگیری
+  </a>
+  <a href="/appointments" <%- current === 'appointments' ? 'aria-current="page"' : '' %>>
+    <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4M17 3v4M3 10h18m-14 5h4"/></svg>
+    نوبت‌ها
   </a>
   <% if (user?.role === 'admin') { %>
     <a href="/admin/analytics" <%- current === 'analytics' ? 'aria-current="page"' : '' %>>

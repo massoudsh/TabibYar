@@ -46,6 +46,15 @@
       </a>
     </section>
 
+    <% if (typeof appointments !== 'undefined') { %>
+      <section class="glass dashboard-panel" aria-labelledby="today-agenda">
+        <div class="panel-heading"><h2 id="today-agenda">نوبت‌های پیشِ‌ روی امروز</h2><a href="/appointments">برنامهٔ نوبت‌ها</a></div>
+        <% if (!appointments.length) { %><p class="list-empty">برای باقیِ امروز نوبتی ندارید.</p><% } %>
+        <ul class="agenda-list">
+          <% appointments.forEach(item => { %><li><strong><%= timeInTehran(item.starts_at) %></strong> · <%= item.full_name %></li><% }) %>
+        </ul>
+      </section>
+    <% } %>
     <section class="glass dashboard-panel trend-panel" aria-labelledby="trend-heading">
       <div class="panel-heading">
         <div><p class="eyebrow">۱۴ روز اخیر</p><h2 id="trend-heading">روند ویزیت و تأیید</h2></div>

@@ -7,6 +7,7 @@ import { patientsRouter } from './routes/patients.routes.js';
 import { visitsRouter } from './routes/visits.routes.js';
 import { dashboardRouter } from './routes/dashboard.routes.js';
 import { adminRouter } from './routes/admin.routes.js';
+import { appointmentsRouter } from './routes/appointments.routes.js';
 import { securityMiddleware, csrfProtection, normalizeIdentityFields } from './middleware/security.js';
 import { toJalaliString } from './lib/locale.js';
 import { asyncHandler } from './lib/asyncHandler.js';
@@ -15,7 +16,7 @@ import { isDemoMode } from './lib/config.js';
 import { DEFAULT_DEMO_PHONE, DEFAULT_DEMO_PASSWORD } from './db/seed-demo.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const routers = [authRouter, dashboardRouter, patientsRouter, visitsRouter, adminRouter];
+const routers = [authRouter, appointmentsRouter, dashboardRouter, patientsRouter, visitsRouter, adminRouter];
 // Express 4 needs promise rejection forwarding on each registered route handler.
 for (const router of routers) {
   for (const layer of router.stack) {

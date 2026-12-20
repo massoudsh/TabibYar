@@ -40,6 +40,7 @@ test('seed-demo fills every table, logs structured events and is idempotent', as
   assert.ok(events.every((event) => typeof event.runId === 'string' && event.runId.length === 36));
   assert.equal(result.counts.patients, 20);
   assert.ok(result.counts.visits >= 20);
+  assert.equal(result.counts.appointments, 6);
   assert.ok(result.counts.medications > 0);
   assert.ok(result.counts.followUps > 0);
   assert.ok(result.counts.auditLogs > 0);
@@ -48,7 +49,7 @@ test('seed-demo fills every table, logs structured events and is idempotent', as
   assert.ok(result.counts.jobs > 0);
 
   for (const table of ['patients', 'visits', 'clinical_notes', 'medications', 'follow_up_items',
-    'alerts', 'audit_logs', 'sms_reminders', 'jobs']) {
+    'alerts', 'audit_logs', 'sms_reminders', 'jobs', 'appointments']) {
     assert.ok(database.tables[table]?.length > 0, `${table} should be populated`);
   }
   assert.equal(database.tables.patients.length, 20);

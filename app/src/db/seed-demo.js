@@ -22,6 +22,7 @@ import { CONSENT_TEXT_VERSION } from '../lib/disclaimers.js';
 import { validateStructuredNote } from '../services/structuring.js';
 import { getGroundedInsights } from '../services/rag/ragAgent.js';
 import { buildDemoRows } from './demo/build.js';
+import { atTehran, shiftDay, todayInTehran } from '../services/appointments.js';
 
 export const DEMO_CLINIC_NAME = 'کلینیک دمو طبیب‌یار';
 export const DEFAULT_DEMO_PHONE = '09120000000';
@@ -112,7 +113,7 @@ async function removePreviousDemoPatients(client, clinicId, log) {
   return rows.length;
 }
 
-async function insertRows(client, { clinicId, clinicianId, rows, log }) {
+async function insertRows(client, { clinicId, clinicianId, rows, log, now }) {
   const patientIds = new Map();
   for (const patient of rows.patients) {
     const { rows: inserted } = await client.query(
@@ -129,6 +130,19 @@ async function insertRows(client, { clinicId, clinicianId, rows, log }) {
     patientIds.set(patient.key, inserted[0].id);
   }
   log('demo_patients_created', { count: patientIds.size });
+
+  const today = todayInTehran(now);
+  const tomorrow = shiftDay(today, 1);
+  const exampleAppointments = [
+    ['p1', 'booked', today, '13:00'], ['p2', 'booked', today, '15:00'],
+    ['p3', 'booked', tomorrow, '10:00'], ['p4', 'cancelled', tomorrow, '11:00'],
+    ['p5', 'waiting'], ['p6', 'waiting'],
+  ];
+  for (const [key, status, day, time] of exampleAppointments) {
+    const start = day ? atTehran(day, time) : null;
+    await client.query(`INSERT INTO appointments (clinician_id, patient_id, status, starts_at, ends_at)
+      VALUES ($1, $2, $3, $4, $5)`, [clinicianId, patientIds.get(key), status, start, start ? new Date(+start + 30 * 60_000) : null]);
+  }
 
   const visitIds = new Map();
   for (const visit of rows.visits) {
@@ -213,6 +227,7 @@ async function insertRows(client, { clinicId, clinicianId, rows, log }) {
 
   return {
     patients: patientIds.size,
+    appointments: exampleAppointments.length,
     visits: visitIds.size,
     notes: rows.notes.length,
     medications: rows.medications.length,
@@ -265,7 +280,7 @@ export async function runSeed({
       client, { phone, password, log: logger.log }
     );
     await removePreviousDemoPatients(client, clinicId, logger.log);
-    const counts = await insertRows(client, { clinicId, clinicianId, rows, log: logger.log });
+    const counts = await insertRows(client, { clinicId, clinicianId, rows, log: logger.log, now });
     await client.query('COMMIT');
     logger.log('seed_completed', { clinicId, clinicianId, counts, durationMs: Date.now() - startedAt });
     return { clinicId, clinicianId, counts, phone, password };

@@ -1,0 +1,9 @@
+<div class="appointment-fields">
+  <label>روز (میلادی)<input type="date" name="day" min="<%= today %>" value="<%= date %>" required /></label>
+  <label>ساعت تهران<input type="time" name="time" value="<%= time %>" list="agenda-slots" required /></label>
+  <label>مدت نوبت
+    <select name="duration">
+      <% durations.forEach(minutes => { %><option value="<%= minutes %>" <%= minutes === duration ? 'selected' : '' %>><%= minutes.toLocaleString('fa-IR') %> دقیقه</option><% }) %>
+    </select>
+  </label>
+</div>

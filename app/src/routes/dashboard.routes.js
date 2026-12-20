@@ -1,12 +1,14 @@
 import { Router } from 'express';
 import { pool } from '../db/pool.js';
 import { authenticate } from '../middleware/authenticate.js';
+import { atTehran, shiftDay, timeInTehran, todayInTehran } from '../services/appointments.js';
 
 export const dashboardRouter = Router();
 dashboardRouter.use(authenticate);
 
 dashboardRouter.get('/dashboard', async (req, res) => {
-  const [summaryResult, pendingResult, recentResult, trendResult] = await Promise.all([
+  const day = todayInTehran();
+  const [summaryResult, pendingResult, recentResult, trendResult, appointmentResult] = await Promise.all([
     pool.query(
       `SELECT
         (SELECT COUNT(*) FROM patients WHERE clinic_id = $1) AS patients_count,
@@ -46,6 +48,10 @@ dashboardRouter.get('/dashboard', async (req, res) => {
        FROM days d ORDER BY d.day`,
       [req.user.sub]
     ),
+    pool.query(`SELECT a.starts_at, p.full_name FROM appointments a JOIN patients p ON p.id = a.patient_id
+      WHERE a.clinician_id = $1 AND p.clinic_id = $2 AND a.status = 'booked' AND a.ends_at > now()
+        AND a.starts_at >= $3 AND a.starts_at < $4 ORDER BY a.starts_at LIMIT 5`,
+    [req.user.sub, req.user.clinicId, atTehran(day), atTehran(shiftDay(day, 1))]),
   ]);
 
   const summary = Object.fromEntries(
@@ -64,6 +70,8 @@ dashboardRouter.get('/dashboard', async (req, res) => {
     recentVisits: recentResult.rows,
     trend,
     trendMax,
+    appointments: appointmentResult.rows,
+    timeInTehran,
     clinician: req.user,
   });
 });

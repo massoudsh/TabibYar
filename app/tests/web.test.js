@@ -99,6 +99,10 @@ test('all screens render with empty fixtures and shared security locals', async 
     },
     'visit-new': { patients: [], specialty: 'internal_medicine', templates: [{ label: 'قالب', text: '</script><script>bad()</script>' }] },
     'follow-ups': { followUps: [] },
+    appointments: { day: '2026-12-21', today: '2026-12-21', bookingDay: '2026-12-21', shiftDay: (day) => day,
+      atTehran: (day, time = '00:00') => new Date(`${day}T${time}:00+03:30`), timeInTehran: () => '۰۹:۰۰',
+      durations: [15, 30, 45, 60], appointmentLabels: { booked: 'ثبت‌شده' }, entries: [], waiting: [], patients: [],
+      now: new Date(), selectedPatient: '', slots: [], selectedTime: '', message: '', saved: false },
     analytics: { metrics: { visits_last_30_days: 0, approved_notes_last_30_days: 0, unchanged_approvals_last_30_days: 0, average_approval_minutes: 0, sms_sent_last_30_days: 0, follow_ups_completed: 0, follow_ups_total: 0 } },
     'visit-review': { visit: { id: 'synthetic', status: 'draft', ai_draft: null }, changesSincePrevious: { hasPrevious: false }, disclaimer: 'پیش‌نویس', ddxDisclaimer: 'پیش‌نویس', workspace: { claims: [], changes: [], sources: [] }, codeSuggestions: [] },
     'visit-export': { visit: { id: 'synthetic' }, sections: [{ title: 'شرح‌حال', text: '<script>bad()</script>' }, { title: 'داروها', text: 'دارو' }] },
@@ -187,4 +191,19 @@ test('all screens render with empty fixtures and shared security locals', async 
   assert.match(header, /aria-current="page"/);
   assert.doesNotMatch(header, /demo-banner/);
   assert.doesNotMatch(header, /aria-current=&#/);
+
+  const appointmentHtml = await ejs.renderFile(`${views}appointments.ejs`, {
+    ...common, ...fixtures.appointments,
+    patients: [{ id: '8d036c3e-2723-4a08-9d82-435759a2ebef', full_name: '<script>bad()</script>' }],
+    selectedPatient: '8d036c3e-2723-4a08-9d82-435759a2ebef', selectedTime: '09:00',
+    slots: [{ time: '09:00', label: '۰۹:۰۰' }],
+    entries: [{ id: 'entry-1', patient_id: 'patient-1', full_name: 'بیمار آزمایشی', status: 'booked',
+      starts_at: '2026-12-21T05:30:00Z', ends_at: '2026-12-21T06:00:00Z', revision: 3 }],
+    waiting: [{ id: 'entry-2', patient_id: 'patient-2', full_name: 'بیمار در صف', created_at: '2026-12-20T05:30:00Z', revision: 0 }],
+  });
+  assert.match(appointmentHtml, /name="revision" value="3"/);
+  assert.match(appointmentHtml, /value="09:00"/);
+  assert.match(appointmentHtml, /formnovalidate/);
+  assert.doesNotMatch(appointmentHtml, /<script>bad/);
+  assert.doesNotMatch(appointmentHtml, /<script>/);
 });

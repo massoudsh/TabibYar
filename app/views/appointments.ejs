@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>نوبت‌ها — طبیب‌یار</title>
+  <link rel="stylesheet" href="/css/style.css" />
+  <script src="/js/select-filter.js" defer></script>
+</head>
+<body>
+  <%- include('partials/header', { section: 'appointments' }) %>
+  <main id="main-content" class="appointments-page">
+    <section class="page-heading">
+      <div><p class="eyebrow">مدیریت مطب</p><h1>نوبت‌ها و صف انتظار</h1><p class="subtitle">برنامهٔ روزانهٔ شما، به وقت تهران. ثبت نوبت پیامکی ارسال نمی‌کند.</p></div>
+      <a class="button button-secondary" href="#book-appointment">ثبت نوبت</a>
+    </section>
+    <% if (message) { %><p class="glass card" role="<%= saved ? 'status' : 'alert' %>"><%= message %></p><% } %>
+    <div class="appointments-layout">
+      <section class="glass card" aria-labelledby="agenda-heading">
+        <h2 id="agenda-heading"><%= toJalaliString(atTehran(day), { dateStyle: 'full', timeZone: 'Asia/Tehran' }) %></h2>
+        <nav class="appointment-actions" aria-label="روزهای نوبت‌دهی">
+          <% if (day > '2023-01-01') { %><a class="button button-secondary" href="?day=<%= shiftDay(day, -1) %>">روز قبل</a><% } %>
+          <a class="button button-secondary" href="/appointments">امروز</a>
+          <% if (day < '2099-12-31') { %><a class="button button-secondary" href="?day=<%= shiftDay(day, 1) %>">روز بعد</a><% } %>
+        </nav>
+        <form class="appointment-actions" method="get" action="/appointments">
+          <label>رفتن به روز (میلادی)<input type="date" name="day" value="<%= day %>" min="2023-01-01" max="2099-12-31" required /></label>
+          <button type="submit" class="btn-secondary">نمایش</button>
+        </form>
+        <% if (!entries.length) { %><p class="list-empty">برای این روز نوبتی ثبت نشده است.</p><% } %>
+        <ul class="agenda-list">
+          <% entries.forEach(entry => { %>
+            <li>
+              <div class="agenda-summary">
+                <strong><%= timeInTehran(entry.starts_at) %> تا <%= timeInTehran(entry.ends_at) %></strong>
+                <a href="/patients/<%= entry.patient_id %>"><%= entry.full_name %></a>
+                <span class="status-badge" data-status="<%= entry.status %>"><%= appointmentLabels[entry.status] %></span>
+              </div>
+              <% if (entry.status === 'booked') { %>
+                <form method="post" action="/appointments/<%= entry.id %>/status" class="appointment-actions">
+                  <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+                  <input type="hidden" name="day" value="<%= day %>" />
+                  <input type="hidden" name="revision" value="<%= entry.revision %>" />
+                  <% if (new Date(entry.starts_at) <= now) { %>
+                    <a class="button button-secondary" href="/visits/new?patient=<%= entry.patient_id %>">ثبت ویزیت</a>
+                    <button class="btn-secondary" name="status" value="attended">مراجعه کرد</button>
+                  <% } %>
+                  <% if (new Date(entry.ends_at) <= now) { %><button class="btn-secondary" name="status" value="no_show">عدم مراجعه</button><% } %>
+                  <button class="btn-secondary" name="status" value="cancelled">لغو نوبت</button>
+                </form>
+                <details>
+                  <summary>جابه‌جایی نوبت</summary>
+                  <form method="post" action="/appointments/<%= entry.id %>/schedule">
+                    <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+                    <input type="hidden" name="revision" value="<%= entry.revision %>" />
+                    <%- include('partials/appointment-slot', { date: bookingDay, time: '', duration: (new Date(entry.ends_at) - new Date(entry.starts_at))/60000 }) %>
+                    <button type="submit">ثبت زمان جدید</button>
+                  </form>
+                </details>
+              <% } else if (entry.status === 'attended') { %>
+                <a href="/visits/new?patient=<%= entry.patient_id %>">ثبت ویزیت</a>
+              <% } %>
+            </li>
+          <% }) %>
+        </ul>
+      </section>
+      <div class="appointments-sidebar">
+        <section class="glass card" id="book-appointment" aria-labelledby="book-heading">
+          <h2 id="book-heading">ثبت نوبت یا افزودن به صف</h2>
+          <% if (!patients.length) { %><p>ابتدا <a href="/patients/new">بیمار جدید</a> ثبت کنید.</p><% } else { %>
+            <% if (slots.length) { %>
+              <details <%= selectedTime ? 'open' : '' %>>
+                <summary>ساعت‌های پیشنهادی برای نوبت ۳۰ دقیقه‌ای</summary>
+                <p class="field-hint">براساس برنامهٔ پزشک؛ تداخل بیمار هنگام ثبت بررسی می‌شود.</p>
+                <div class="appointment-actions">
+                  <% slots.forEach(slot => { %><a class="button button-secondary" href="?day=<%= day %>&amp;time=<%= slot.time %><%= selectedPatient ? '&patient=' + selectedPatient : '' %>#book-appointment" aria-label="انتخاب ساعت <%= slot.label %>"><%= slot.label %></a><% }) %>
+                </div>
+              </details>
+            <% } %>
+            <datalist id="agenda-slots"><% slots.forEach(slot => { %><option value="<%= slot.time %>"></option><% }) %></datalist>
+            <form method="post" action="/appointments">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+              <% if (patients.length > 8) { %>
+                <label>جست‌وجوی بیمار<input type="search" autocomplete="off" data-filter-target="appointment-patient" data-filter-status="appointment-filter-status" aria-controls="appointment-patient" /></label>
+                <p class="field-hint" id="appointment-filter-status" role="status"></p>
+              <% } %>
+              <label>بیمار
+                <select id="appointment-patient" name="patient_id" required>
+                  <option value="">بیمار را انتخاب کنید</option>
+                  <% patients.forEach(patient => { %><option value="<%= patient.id %>" <%= patient.id === selectedPatient ? 'selected' : '' %>><%= patient.full_name %></option><% }) %>
+                </select>
+              </label>
+              <%- include('partials/appointment-slot', { date: bookingDay, time: selectedTime, duration: 30 }) %>
+              <div class="appointment-actions">
+                <button type="submit" name="intent" value="book">ثبت نوبت</button>
+                <button type="submit" name="intent" value="wait" class="btn-secondary" formnovalidate>افزودن به صف بدون ساعت</button>
+              </div>
+            </form>
+          <% } %>
+        </section>
+        <section class="glass card" aria-labelledby="wait-heading">
+          <h2 id="wait-heading">صف انتظار · <%= waiting.length.toLocaleString('fa-IR') %></h2>
+          <% if (!waiting.length) { %><p class="list-empty">صف انتظار خالی است.</p><% } %>
+          <ol class="agenda-list">
+            <% waiting.forEach(entry => { %>
+              <li>
+                <a href="/patients/<%= entry.patient_id %>"><%= entry.full_name %></a>
+                <span class="list-meta">از <%= toJalaliString(entry.created_at, { dateStyle: 'medium', timeZone: 'Asia/Tehran' }) %></span>
+                <details>
+                  <summary>تبدیل به نوبت</summary>
+                  <form method="post" action="/appointments/<%= entry.id %>/schedule">
+                    <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+                    <input type="hidden" name="revision" value="<%= entry.revision %>" />
+                    <%- include('partials/appointment-slot', { date: bookingDay, time: selectedTime, duration: 30 }) %>
+                    <button type="submit">ثبت و خروج از صف</button>
+                  </form>
+                </details>
+                <form method="post" action="/appointments/<%= entry.id %>/status">
+                  <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+                  <input type="hidden" name="day" value="<%= day %>" />
+                  <input type="hidden" name="revision" value="<%= entry.revision %>" />
+                  <button class="btn-secondary" name="status" value="removed">حذف از صف</button>
+                </form>
+              </li>
+            <% }) %>
+          </ol>
+        </section>
+      </div>
+    </div>
+  </main>
+</body>
+</html>

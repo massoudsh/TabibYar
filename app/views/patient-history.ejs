@@ -16,7 +16,10 @@
       رضایت: <%= patient.consent_recorded_at ? 'ثبت‌شده' : 'ثبت‌نشده' %>
     </p>
 
-    <p><a href="/visits/new">+ ثبت ویزیت جدید</a></p>
+    <p class="appointment-actions">
+      <a class="button button-secondary" href="/visits/new?patient=<%= patient.id %>">+ ثبت ویزیت جدید</a>
+      <a class="button button-secondary" href="/appointments?patient=<%= patient.id %>#book-appointment">ثبت نوبت برای بیمار</a>
+    </p>
 
     <section class="brief-panel" aria-labelledby="brief-heading">
       <h2 id="brief-heading">خلاصهٔ پیش از ویزیت</h2>

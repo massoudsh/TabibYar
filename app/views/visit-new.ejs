@@ -29,7 +29,7 @@
           <% } %>
           <select id="patient_id" name="patient_id" required>
             <% patients.forEach(function(p) { %>
-              <option value="<%= p.id %>"><%= p.full_name %></option>
+              <option value="<%= p.id %>" <%= typeof selectedPatient !== 'undefined' && p.id === selectedPatient ? 'selected' : '' %>><%= p.full_name %></option>
             <% }) %>
           </select>
           <p class="field-hint" id="patient-filter-status" role="status" aria-live="polite">

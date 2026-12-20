@@ -113,6 +113,7 @@ visitsRouter.get('/visits/new', async (req, res) => {
     outputTemplates: [...standardOutputTemplates, ...savedTemplates],
     savedTemplates, templateChecks, ambientAvailable: ambientEnabled(),
     patients,
+    selectedPatient: patients.find(patient => patient.id === req.query.patient)?.id,
     specialty: req.user.specialty,
     templates: getVisitTemplates(req.user.specialty),
   });
