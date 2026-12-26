@@ -1,8 +1,17 @@
 import crypto from 'node:crypto';
 import { normalizeDigits } from '../lib/locale.js';
+import { prefersJson } from '../lib/httpError.js';
 
 const CSRF_COOKIE = 'csrf';
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
+
+// برای مرورگرها صفحهٔ خطای فارسی و برای کلاینت‌های JSON همان پیام متنی ارسال می‌شود.
+function tooManyRequests(req, res, message) {
+  if (typeof res.render === 'function' && typeof req.get === 'function' && !prefersJson(req)) {
+    return res.render('error', { status: 429, message });
+  }
+  return res.send(message);
+}
 
 function parseCookies(header = '') {
   const cookies = Object.create(null);
@@ -51,7 +60,12 @@ export function csrfProtection(req, res, next) {
     crypto.timingSafeEqual(Buffer.from(cookieToken), Buffer.from(requestToken));
   if (!valid) {
     console.warn(JSON.stringify({ event: 'csrf_rejected', requestId: req.requestId }));
-    if (req.accepts('html')) return res.status(403).send('درخواست نامعتبر است. صفحه را دوباره بارگذاری کنید.');
+    if (req.accepts('html')) {
+      return res.status(403).render('error', {
+        status: 403,
+        message: 'درخواست نامعتبر است. صفحه را دوباره بارگذاری کنید و دوباره تلاش کنید.',
+      });
+    }
     return res.status(403).json({ error: 'توکن امنیتی نامعتبر است' });
   }
   next();
@@ -69,7 +83,8 @@ export function loginRateLimit({ limit = 20, windowMs = 15 * 60 * 1000, maxEntri
       }
       if (attempts.size >= maxEntries && !attempts.has(key)) {
         res.set('Retry-After', String(Math.ceil(windowMs / 1000)));
-        return res.status(429).send('تعداد درخواست‌ها زیاد است؛ بعداً تلاش کنید.');
+        res.status(429);
+        return tooManyRequests(req, res, 'تعداد درخواست‌ها زیاد است؛ بعداً تلاش کنید.');
       }
       entry = { count: 0, resetAt: time + windowMs };
       attempts.set(key, entry);
@@ -78,7 +93,8 @@ export function loginRateLimit({ limit = 20, windowMs = 15 * 60 * 1000, maxEntri
     if (entry.count > limit) {
       console.warn(JSON.stringify({ event: 'login_rate_limited', requestId: req.requestId }));
       res.set('Retry-After', String(Math.ceil((entry.resetAt - time) / 1000)));
-      return res.status(429).send('تعداد تلاش‌های ورود زیاد است؛ کمی بعد تلاش کنید.');
+      res.status(429);
+      return tooManyRequests(req, res, 'تعداد تلاش‌های ورود زیاد است؛ کمی بعد تلاش کنید.');
     }
     next();
   };

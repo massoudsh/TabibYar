@@ -76,3 +76,22 @@ test('export is clinician-scoped and never returns drafts or raw input', async (
     }
   } finally { pool.query = query; }
 });
+
+test('visit list is clinician-scoped and filters by status', async () => {
+  const get = route('get', '/visits');
+  const query = pool.query;
+  const calls = [];
+  pool.query = async (sql, args) => {
+    calls.push({ sql, args });
+    return /COUNT\(\*\) FILTER/.test(sql) ? { rows: [{ pending: '2', approved: '1', total: '3' }] } : { rows: [] };
+  };
+  const res = { code: 200, status(code) { this.code = code; return this; }, render(view, data) { this.view = view; this.data = data; return this; } };
+  try {
+    await get({ query: { status: 'approved' }, user: { sub: 'doctor' } }, res);
+  } finally { pool.query = query; }
+  assert.equal(res.view, 'visits-list');
+  assert.equal(res.data.filter, 'approved');
+  assert.deepEqual(res.data.counts, { pending: 2, approved: 1, total: 3 });
+  assert.ok(calls.length === 2 && calls.every(call => call.args[0] === 'doctor'));
+  assert.match(calls[0].sql, /v\.clinician_id = \$1/);
+});

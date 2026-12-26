@@ -6,6 +6,7 @@
   <title>پروندهٔ <%= patient.full_name %> — طبیب‌یار</title>
   <link rel="stylesheet" href="/css/style.css" />
   <% if (typeof csrfToken !== 'undefined') { %><meta name="csrf-token" content="<%= csrfToken %>" /><% } %>
+  <%- include('partials/head-meta') %>
 </head>
 <body>
   <%- include('partials/header', { section: 'patients' }) %>
@@ -84,8 +85,8 @@
       <% visits.forEach(function(v) { %>
         <li>
           <a href="/visits/<%= v.id %>/review">
-            <strong><%= new Date(v.visit_date).toLocaleDateString('fa-IR') %></strong>
-            <span class="status-badge" data-status="<%= v.status %>"><%= v.status %></span>
+            <strong><%= toJalaliString(v.visit_date) %></strong>
+            <span class="status-badge" data-status="<%= v.status %>"><%= visitStatusLabels[v.status] || 'نامشخص' %></span>
             <% if (v.approved_content) { %>
               <div class="list-meta"><%= v.approved_content.history %></div>
             <% } %>

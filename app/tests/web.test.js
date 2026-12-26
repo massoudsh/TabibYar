@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { createApp } from '../src/app.js';
 import { pool } from '../src/db/pool.js';
 import { issueToken } from '../src/lib/auth.js';
-import { toJalaliString } from '../src/lib/locale.js';
+import { toJalaliString, visitStatusLabels, visitStatusLabel } from '../src/lib/locale.js';
 
 const views = fileURLToPath(new URL('../views/', import.meta.url));
 
@@ -41,6 +41,21 @@ test('HTTP security, rendering, health and async error boundaries', async () => 
     assert.equal(logout.headers.get('location'), '/login');
     assert.equal((await fetch(`${url}/dashboard`, { redirect: 'manual' })).status, 302);
     assert.equal((await fetch(`${url}/health/live`)).status, 200);
+    const robots = await fetch(`${url}/robots.txt`);
+    assert.equal(robots.status, 200);
+    assert.match(await robots.text(), /Disallow: \/dashboard/);
+    const icon = await fetch(`${url}/favicon.ico`, { redirect: 'manual' });
+    assert.equal(icon.status, 301);
+    assert.equal(icon.headers.get('location'), '/favicon.svg');
+    assert.equal((await fetch(`${url}/favicon.svg`)).status, 200);
+    const missing = await fetch(`${url}/no-such-page`, { headers: { Accept: 'text/html' } });
+    assert.equal(missing.status, 404);
+    const missingHtml = await missing.text();
+    assert.match(missingHtml, /class="glass-strong error-card"/);
+    assert.match(missingHtml, /این صفحه پیدا نشد/);
+    const missingJson = await fetch(`${url}/no-such-page`, { headers: { Accept: 'application/json' } });
+    assert.equal(missingJson.status, 404);
+    assert.deepEqual(await missingJson.json(), { error: 'یافت نشد' });
     pool.query = async () => { throw new Error('private clinical data'); };
     assert.equal((await fetch(`${url}/health/ready`)).status, 503);
     const failure = await fetch(`${url}/login`, {
@@ -87,9 +102,12 @@ test('draft status is clinician-scoped and exposes no clinical content', async (
 });
 
 test('all screens render with empty fixtures and shared security locals', async () => {
-  const common = { user: { role: 'physician' }, csrfToken: 'a'.repeat(32), toJalaliString };
+  const common = { user: { role: 'physician' }, csrfToken: 'a'.repeat(32), toJalaliString, visitStatusLabels, visitStatusLabel };
   const fixtures = {
     login: { error: null },
+    'visits-list': { visits: [], filter: 'pending', counts: { pending: 0, approved: 0, total: 0 } },
+    '404': { message: '' },
+    error: { status: 500, message: '' },
     dashboard: { summary: { today_visits: 0, pending_reviews: 0, open_follow_ups: 0, patients_count: 0 }, followUps: [], recentVisits: [], trend: [], trendMax: 1 },
     'patients-list': { patients: [], query: '' },
     'patient-new': { consentText: 'رضایت آزمایشی' },
@@ -178,8 +196,8 @@ test('all screens render with empty fixtures and shared security locals', async 
     trend: [{ day: '2026-11-13', visits: 4, approved: 2 }, { day: '2026-11-14', visits: 0, approved: 0 }],
     trendMax: 4,
   });
-  assert.match(trend, /--bar-height: 100%/);
-  assert.match(trend, /--bar-height: 0%/);
+  assert.match(trend, /class="bar bar-visits" x="2" y="0" width="9" height="100"/);
+  assert.match(trend, /class="bar bar-approved" x="13" y="100" width="9" height="0"/);
   assert.match(trend, /<table class="visually-hidden">/);
   assert.doesNotMatch(trend, /<script>/);
   const demoHeader = await ejs.renderFile(`${views}partials/header.ejs`, { ...common, section: 'dashboard', demoMode: true });
@@ -206,4 +224,36 @@ test('all screens render with empty fixtures and shared security locals', async 
   assert.match(appointmentHtml, /formnovalidate/);
   assert.doesNotMatch(appointmentHtml, /<script>bad/);
   assert.doesNotMatch(appointmentHtml, /<script>/);
+});
+
+test('auth is scoped per router: unknown paths return 404 and /admin stays admin-only', async () => {
+  const secret = process.env.JWT_SECRET;
+  process.env.JWT_SECRET = 'synthetic-test-secret-not-for-production';
+  const physician = issueToken({ id: 'doctor', clinic_id: 'clinic', role: 'physician', specialty: 'internal_medicine' });
+  const admin = issueToken({ id: 'admin', clinic_id: 'clinic', role: 'admin', specialty: 'internal_medicine' });
+  const server = createApp().listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const query = pool.query;
+  try {
+    const unknownJson = await fetch(`${base}/no-such-page`, { headers: { Authorization: `Bearer ${physician}`, Accept: 'application/json' } });
+    assert.equal(unknownJson.status, 404);
+    assert.deepEqual(await unknownJson.json(), { error: 'یافت نشد' });
+    const unknownHtml = await fetch(`${base}/no-such-page`, { headers: { Authorization: `Bearer ${physician}`, Accept: 'text/html' } });
+    assert.equal(unknownHtml.status, 404);
+    assert.match(await unknownHtml.text(), /این صفحه پیدا نشد/);
+    const forbidden = await fetch(`${base}/admin/analytics`, { headers: { Authorization: `Bearer ${physician}`, Accept: 'application/json' } });
+    assert.equal(forbidden.status, 403);
+    const anonymous = await fetch(`${base}/admin/analytics`, { headers: { Accept: 'application/json' } });
+    assert.equal(anonymous.status, 401);
+    pool.query = async () => ({ rows: [{ visits_last_30_days: 0, approved_notes_last_30_days: 0, unchanged_approvals_last_30_days: 0,
+      average_approval_minutes: 0, sms_sent_last_30_days: 0, follow_ups_completed: 0, follow_ups_total: 0 }] });
+    const allowed = await fetch(`${base}/admin/analytics`, { headers: { Authorization: `Bearer ${admin}`, Accept: 'text/html' } });
+    assert.equal(allowed.status, 200);
+  } finally {
+    pool.query = query;
+    if (secret === undefined) delete process.env.JWT_SECRET; else process.env.JWT_SECRET = secret;
+    server.closeAllConnections();
+    await new Promise(resolve => server.close(resolve));
+  }
 });

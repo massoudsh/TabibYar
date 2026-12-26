@@ -1,0 +1,39 @@
+<%
+  const errorViews = {
+    400: { code: '۴۰۰', title: 'درخواست نامعتبر است' },
+    403: { code: '۴۰۳', title: 'دسترسی انجام نشد' },
+    404: { code: '۴۰۴', title: 'این صفحه پیدا نشد' },
+    409: { code: '۴۰۹', title: 'این کار در وضعیت فعلی ممکن نیست' },
+    413: { code: '۴۱۳', title: 'حجم درخواست بیش از حد مجاز است' },
+    429: { code: '۴۲۹', title: 'کمی بعد دوباره تلاش کنید' },
+  };
+  const view = errorViews[status] || { code: 'خطا', title: 'مشکلی پیش آمد' };
+  const detail = typeof message !== 'undefined' && message ? message : 'درخواست انجام نشد. دوباره تلاش کنید.';
+%><!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title><%= view.title %> — طبیب‌یار</title>
+  <link rel="stylesheet" href="/css/style.css" />
+  <%- include('partials/head-meta') %>
+</head>
+<body class="error-page">
+  <div class="ambient" aria-hidden="true"></div>
+  <main id="main-content" class="error-shell">
+    <section class="glass-strong error-card">
+      <a class="brand brand-large" href="/dashboard">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 8a4.3 4.3 0 0 1 7.5 2.8C19.5 16.4 12 21 12 21z" fill="#fff"/><path d="M9.5 13h5M12 10.5v5" stroke="#087f73" stroke-width="1.6" stroke-linecap="round"/></svg>
+        <span>طبیب‌یار</span>
+      </a>
+      <p class="error-code" aria-hidden="true"><%= view.code %></p>
+      <h1><%= view.title %></h1>
+      <p class="subtitle"><%= detail %></p>
+      <div class="error-actions">
+        <a class="button button-primary" href="/dashboard">بازگشت به داشبورد</a>
+        <a class="button button-secondary" href="/visits">ویزیت‌ها</a>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

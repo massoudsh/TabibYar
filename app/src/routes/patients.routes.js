@@ -8,7 +8,7 @@ import { writeAuditLog } from '../lib/audit.js';
 import { CONSENT_TEXT, CONSENT_TEXT_VERSION } from '../lib/disclaimers.js';
 
 export const patientsRouter = Router();
-patientsRouter.use(authenticate);
+patientsRouter.use('/patients', authenticate);
 
 // ایشو #29 (بازآرایی/UX): فهرست بیماران کلینیک — نقطهٔ ورود ناوبری اصلی به پروندهٔ هر بیمار.
 patientsRouter.get('/patients', async (req, res) => {
@@ -69,7 +69,7 @@ patientsRouter.get('/patients/:id', async (req, res) => {
     [req.params.id, req.user.clinicId]
   );
   const patient = patientRows[0];
-  if (!patient) return res.status(404).send('بیمار یافت نشد');
+  if (!patient) return res.status(404).render('404', { message: 'پروندهٔ این بیمار پیدا نشد یا به کلینیک شما تعلق ندارد.' });
 
   const { rows: visits } = await pool.query(
     `SELECT v.id, v.visit_date, v.status, cn.approved_content

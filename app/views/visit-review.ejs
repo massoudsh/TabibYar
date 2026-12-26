@@ -6,13 +6,16 @@
   <title>بازبینی ویزیت — طبیب‌یار</title>
   <link rel="stylesheet" href="/css/style.css" />
   <% if (typeof csrfToken !== 'undefined') { %><meta name="csrf-token" content="<%= csrfToken %>" /><% } %>
+  <%- include('partials/head-meta') %>
 </head>
 <body>
-  <%- include('partials/header') %>
+  <%- include('partials/header', { section: 'visits' }) %>
   <main id="main-content" class="glass-strong card">
-    <h1>بازبینی پیش‌نویس ویزیت</h1>
+    <p class="back-link"><a href="/visits">→ بازگشت به ویزیت‌ها</a></p>
+    <h1>بازبینی پیش‌نویس ویزیت<% if (visit.patient_name) { %> — <%= visit.patient_name %><% } %></h1>
     <p class="subtitle">
-      وضعیت: <span class="status-badge" data-status="<%= visit.status %>"><%= visit.status %></span>
+      <% if (visit.patient_name) { %><a href="/patients/<%= visit.patient_id %>">پروندهٔ بیمار</a> · <% } %>
+      وضعیت: <span class="status-badge" data-status="<%= visit.status %>"><%= visitStatusLabels[visit.status] || 'نامشخص' %></span>
     </p>
 
     <%- include('partials/disclaimer', { text: disclaimer }) %>

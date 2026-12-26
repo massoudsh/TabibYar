@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import { appointmentsRouter } from '../src/routes/appointments.routes.js';
 import { pool } from '../src/db/pool.js';
-import { appointmentWindow, shiftDay, suggestedSlots, timeInTehran, todayInTehran, validDay } from '../src/services/appointments.js';
+import { appointmentWindow, greetingInTehran, shiftDay, suggestedSlots, tehranDateTimeFromInput, timeInTehran, todayInTehran, validDay } from '../src/services/appointments.js';
 import { PGlite } from '@electric-sql/pglite';
 import { btree_gist } from '@electric-sql/pglite/contrib/btree_gist';
 
@@ -26,6 +26,19 @@ test('schedule input handles Tehran clock, Persian digits and day boundaries wit
   assert.equal(shiftDay('2028-03-01', -1), '2028-02-29');
 });
 
+test('greeting follows Tehran clock and reminder input parses as Tehran time', () => {
+  assert.equal(greetingInTehran(new Date('2026-01-01T07:00:00Z')), 'صبح بخیر');
+  assert.equal(greetingInTehran(new Date('2026-01-01T10:00:00Z')), 'روز بخیر');
+  assert.equal(greetingInTehran(new Date('2026-01-01T14:00:00Z')), 'عصر بخیر');
+  assert.equal(greetingInTehran(new Date('2026-01-01T18:00:00Z')), 'شب بخیر');
+  assert.equal(tehranDateTimeFromInput('2026-12-20T09:00').toISOString(), '2026-12-20T05:30:00.000Z');
+  assert.equal(tehranDateTimeFromInput('۲۰۲۶-۱۲-۲۰T۰۹:۳۰').toISOString(), '2026-12-20T06:00:00.000Z');
+  assert.equal(tehranDateTimeFromInput('2099-01-01T12:00:00Z').toISOString(), '2099-01-01T12:00:00.000Z');
+  assert.equal(tehranDateTimeFromInput('2026-02-30T09:00'), null);
+  assert.equal(tehranDateTimeFromInput('2026-12-20 09:00'), null);
+  assert.equal(tehranDateTimeFromInput(''), null);
+});
+
 test('suggested slots do not overlap booked appointments or autumn DST', () => {
   // Iran has no DST since 2022, even on the old autumn transition dates.
   assert.equal(appointmentWindow({ day: '2026-09-21', time: '09:00', duration: 30 }, now).start.toISOString(), '2026-09-21T05:30:00.000Z');
@@ -42,6 +55,7 @@ test('suggested slots do not overlap booked appointments or autumn DST', () => {
 
 function response() {
   return { code: 200, headers: {}, status(code) { this.code = code; return this; }, send(body) { this.body = body; return this; },
+    render(view, data) { this.view = view; this.viewData = data; return this; },
     redirect(code, target) { this.code = code; this.target = target; return this; } };
 }
 const handler = (method, path) => appointmentsRouter.stack.find(l => l.route?.path === path && l.route.methods[method]).route.stack.at(-1).handle;

@@ -6,6 +6,7 @@
   <title>ویزیت جدید — طبیب‌یار</title>
   <link rel="stylesheet" href="/css/style.css" />
   <% if (typeof csrfToken !== 'undefined') { %><meta name="csrf-token" content="<%= csrfToken %>" /><% } %>
+  <%- include('partials/head-meta') %>
 </head>
 <body>
   <%- include('partials/header', { section: 'visits-new' }) %>

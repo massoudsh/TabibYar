@@ -17,3 +17,14 @@ export function toJalaliString(date, options = { year: 'numeric', month: 'long',
   if (Number.isNaN(value.valueOf())) return '';
   return new Intl.DateTimeFormat('fa-IR-u-ca-persian', options).format(value);
 }
+
+/** برچسب فارسی وضعیت ویزیت برای نمایش به پزشک (مقادیر خام انگلیسی هرگز به کاربر نشان داده نمی‌شوند). */
+export const visitStatusLabels = {
+  draft: 'پیش‌نویس',
+  reviewed: 'بازبینی‌شده',
+  approved: 'تأییدشده',
+};
+
+export function visitStatusLabel(status) {
+  return visitStatusLabels[status] || 'نامشخص';
+}

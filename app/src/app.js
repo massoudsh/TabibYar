@@ -9,7 +9,8 @@ import { dashboardRouter } from './routes/dashboard.routes.js';
 import { adminRouter } from './routes/admin.routes.js';
 import { appointmentsRouter } from './routes/appointments.routes.js';
 import { securityMiddleware, csrfProtection, normalizeIdentityFields } from './middleware/security.js';
-import { toJalaliString } from './lib/locale.js';
+import { toJalaliString, visitStatusLabels, visitStatusLabel } from './lib/locale.js';
+import { prefersJson } from './lib/httpError.js';
 import { asyncHandler } from './lib/asyncHandler.js';
 import { pool } from './db/pool.js';
 import { isDemoMode } from './lib/config.js';
@@ -32,6 +33,8 @@ export function createApp() {
   app.set('view engine', 'ejs');
   app.set('views', path.join(__dirname, '../views'));
   app.locals.toJalaliString = toJalaliString;
+  app.locals.visitStatusLabels = visitStatusLabels;
+  app.locals.visitStatusLabel = visitStatusLabel;
   // حالت دمو: نوار هشدار در همهٔ صفحه‌ها و راهنمای ورود در صفحهٔ لاگین.
   app.locals.demoMode = isDemoMode();
   app.locals.demoCredentials = app.locals.demoMode
@@ -59,6 +62,10 @@ export function createApp() {
     next();
   });
   app.get(['/health', '/health/live'], (_req, res) => res.json({ status: 'ok' }));
+  app.get('/favicon.ico', (_req, res) => res.redirect(301, '/favicon.svg'));
+  app.get('/robots.txt', (_req, res) => {
+    res.type('text/plain').send('User-agent: *\nAllow: /login\nDisallow: /dashboard\nDisallow: /visits\nDisallow: /patients\nDisallow: /follow-ups\nDisallow: /appointments\nDisallow: /admin\nDisallow: /health\n');
+  });
   app.get('/health/ready', asyncHandler(async (_req, res) => {
     try {
       await pool.query('SELECT 1');
@@ -69,12 +76,21 @@ export function createApp() {
   }));
   app.get('/', (_req, res) => res.redirect('/dashboard'));
   for (const router of routers) app.use(router);
+  app.use((req, res) => {
+    if (prefersJson(req)) return res.status(404).json({ error: 'یافت نشد' });
+    res.status(404).render('404', { message: '' });
+  });
   app.use((err, req, res, _next) => {
     const status = [400, 413].includes(err.status) ? err.status : 500;
     console.error(JSON.stringify({ event: 'request_failed', requestId: res.locals.requestId, status }));
     if (res.headersSent) return _next(err);
-    if (req.accepts('json')) return res.status(status).json({ error: 'درخواست انجام نشد. دوباره تلاش کنید.' });
-    res.status(status).send('درخواست انجام نشد. دوباره تلاش کنید.');
+    const message = status === 413
+      ? 'حجم درخواست بیش از حد مجاز است.'
+      : status === 400
+        ? 'درخواست نامعتبر است. ورودی‌ها را بررسی کنید و دوباره تلاش کنید.'
+        : 'درخواست انجام نشد. دوباره تلاش کنید.';
+    if (prefersJson(req)) return res.status(status).json({ error: message });
+    res.status(status).render('error', { status, message });
   });
   return app;
 }

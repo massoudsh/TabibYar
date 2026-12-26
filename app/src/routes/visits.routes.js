@@ -16,6 +16,8 @@ import { approvedExportSections, buildReviewWorkspace } from '../services/review
 import { standardOutputTemplates, templateChecks, validTemplateChecks } from '../services/outputTemplates.js';
 import { ambientEnabled, getSTTProvider, validateAmbientWav } from '../services/sttAdapter.js';
 import { suggestCodes } from '../services/coding.js';
+import { tehranDateTimeFromInput } from '../services/appointments.js';
+import { renderErrorPage } from '../lib/httpError.js';
 
 function changedKeyFacts(before, after) {
   return ['findings', 'medications', 'warnings', 'follow_up'].filter(key =>
@@ -23,7 +25,7 @@ function changedKeyFacts(before, after) {
 }
 
 export const visitsRouter = Router();
-visitsRouter.use(authenticate);
+visitsRouter.use(['/visits', '/follow-ups', '/visit-output-templates'], authenticate);
 
 visitsRouter.get('/follow-ups', async (req, res) => {
   const { rows: followUps } = await pool.query(
@@ -40,9 +42,10 @@ visitsRouter.get('/follow-ups', async (req, res) => {
 
 visitsRouter.post('/follow-ups/:id/reminders', async (req, res) => {
   const { message, scheduled_for } = req.body;
-  const scheduledFor = new Date(scheduled_for);
-  if (typeof message !== 'string' || !message.trim() || message.trim().length > 480 || Number.isNaN(scheduledFor.valueOf()) || scheduledFor <= new Date()) {
-    return res.status(400).send('متن یادآوری و زمان آیندهٔ معتبر الزامی‌اند');
+  // ورودی datetime-local بدون منطقه‌زمانی است؛ آن را به وقت تهران (نه ساعت سرور) تفسیر می‌کنیم.
+  const scheduledFor = tehranDateTimeFromInput(scheduled_for);
+  if (typeof message !== 'string' || !message.trim() || message.trim().length > 480 || !scheduledFor || scheduledFor <= new Date()) {
+    return renderErrorPage(res, 400, 'متن یادآوری و زمان آیندهٔ معتبر (به وقت تهران) الزامی‌اند.');
   }
 
   const client = await pool.connect();
@@ -58,7 +61,7 @@ visitsRouter.post('/follow-ups/:id/reminders', async (req, res) => {
     );
     if (!followUps.length) {
       await client.query('ROLLBACK');
-      return res.status(404).send('پیگیریِ باز و تأییدشدهٔ دارای رضایت یافت نشد');
+      return renderErrorPage(res, 404, 'پیگیریِ باز و تأییدشدهٔ دارای رضایت یافت نشد.');
     }
     const { rows } = await client.query(
       `INSERT INTO sms_reminders (follow_up_id, scheduled_for, message, created_by)
@@ -88,7 +91,7 @@ visitsRouter.post('/follow-ups/:id/complete', async (req, res) => {
      RETURNING f.id, f.visit_id`,
     [req.params.id, req.user.sub]
   );
-  if (!rows.length) return res.status(404).send('پیگیریِ باز یافت نشد');
+  if (!rows.length) return renderErrorPage(res, 404, 'پیگیریِ باز یافت نشد.');
 
   await writeAuditLog({
     entityType: 'follow_up_item',
@@ -98,6 +101,44 @@ visitsRouter.post('/follow-ups/:id/complete', async (req, res) => {
     metadata: { status: 'done', visitId: rows[0].visit_id },
   });
   res.redirect('/follow-ups');
+});
+
+// فهرست ویزیت‌ها: صف بازبینی پیش‌نویس‌ها (draft/reviewed) و یادداشت‌های تأییدشده.
+visitsRouter.get('/visits', async (req, res) => {
+  const filter = ['pending', 'approved', 'all'].includes(req.query.status) ? req.query.status : 'pending';
+  const [visitsResult, countsResult] = await Promise.all([
+    pool.query(
+      `SELECT v.id, v.status, v.visit_date, p.id AS patient_id, p.full_name AS patient_name,
+              cn.ai_draft IS NOT NULL AS has_draft
+       FROM visits v
+       JOIN patients p ON p.id = v.patient_id
+       LEFT JOIN clinical_notes cn ON cn.visit_id = v.id
+       WHERE v.clinician_id = $1
+         AND CASE $2 WHEN 'pending' THEN v.status IN ('draft', 'reviewed')
+                     WHEN 'approved' THEN v.status = 'approved'
+                     ELSE true END
+       ORDER BY v.visit_date DESC, v.created_at DESC
+       LIMIT 100`,
+      [req.user.sub, filter]
+    ),
+    pool.query(
+      `SELECT COUNT(*) FILTER (WHERE status IN ('draft', 'reviewed')) AS pending,
+              COUNT(*) FILTER (WHERE status = 'approved') AS approved,
+              COUNT(*) AS total
+       FROM visits WHERE clinician_id = $1`,
+      [req.user.sub]
+    ),
+  ]);
+  const countRow = countsResult.rows[0] || {};
+  res.render('visits-list', {
+    visits: visitsResult.rows,
+    filter,
+    counts: {
+      pending: Number(countRow.pending) || 0,
+      approved: Number(countRow.approved) || 0,
+      total: Number(countRow.total) || 0,
+    },
+  });
 });
 
 // ایشو #7: فرم ورود خلاصهٔ ویزیت (متن آزاد در فاز اول؛ صدا از طریق سرویس STT جدا آپلود می‌شود).
@@ -122,7 +163,7 @@ visitsRouter.get('/visits/new', async (req, res) => {
 visitsRouter.post('/visit-output-templates', async (req, res) => {
   const label = typeof req.body.label === 'string' ? req.body.label.trim() : '';
   const checks = validTemplateChecks(req.body.checks);
-  if (!label || label.length > 80 || !checks.length) return res.status(400).send('نام و موارد قالب را بررسی کنید.');
+  if (!label || label.length > 80 || !checks.length) return renderErrorPage(res, 400, 'نام و موارد قالب را بررسی کنید.');
   await pool.query(`INSERT INTO visit_output_templates (clinician_id, label, checks) VALUES ($1, $2, $3)
     ON CONFLICT (clinician_id, label) DO UPDATE SET checks = EXCLUDED.checks`, [req.user.sub, label, checks]);
   res.redirect('/visits/new');
@@ -269,13 +310,16 @@ visitsRouter.post('/visits/:id/retry', async (req, res) => {
 // ایشو #11: خلاصهٔ تغییرات از ویزیت قبلی در همین صفحه نمایش داده می‌شود.
 visitsRouter.get('/visits/:id/review', async (req, res) => {
   const { rows } = await pool.query(
-    `SELECT v.id, v.patient_id, v.status, cn.raw_input, cn.ai_draft, cn.approved_content, cn.rag_insights
-     FROM visits v JOIN clinical_notes cn ON cn.visit_id = v.id
+    `SELECT v.id, v.patient_id, p.full_name AS patient_name, v.status, cn.raw_input, cn.ai_draft,
+            cn.approved_content, cn.rag_insights
+     FROM visits v
+     JOIN clinical_notes cn ON cn.visit_id = v.id
+     JOIN patients p ON p.id = v.patient_id
      WHERE v.id = $1 AND v.clinician_id = $2`,
     [req.params.id, req.user.sub]
   );
   const visit = rows[0];
-  if (!visit) return res.status(404).send('ویزیت یافت نشد');
+  if (!visit) return renderErrorPage(res, 404, 'ویزیت یافت نشد.');
 
   const previous = await getPreviousApprovedVisit(visit.patient_id, visit.id, pool, req.user.sub);
   const currentNote = visit.status === 'approved' ? visit.approved_content : visit.ai_draft;
@@ -297,8 +341,13 @@ visitsRouter.get('/visits/:id/export', async (req, res) => {
   const { rows: [visit] } = await pool.query(`SELECT v.id, v.status, v.visit_date, v.patient_id,
     cn.approved_content, cn.approved_at FROM visits v JOIN clinical_notes cn ON cn.visit_id = v.id
     WHERE v.id = $1 AND v.clinician_id = $2`, [req.params.id, req.user.sub]);
-  if (!visit) return res.status(404).send('ویزیت یافت نشد');
-  if (visit.status !== 'approved' || !visit.approved_content) return res.status(409).send('فقط یادداشت تأییدشده قابل خروجی است.');
+  const wantsJson = req.query.format === 'json';
+  if (!visit) return wantsJson ? res.status(404).json({ error: 'ویزیت یافت نشد.' }) : renderErrorPage(res, 404, 'ویزیت یافت نشد.');
+  if (visit.status !== 'approved' || !visit.approved_content) {
+    return wantsJson
+      ? res.status(409).json({ error: 'فقط یادداشت تأییدشده قابل خروجی است.' })
+      : renderErrorPage(res, 409, 'فقط یادداشت تأییدشده قابل خروجی است.');
+  }
   await writeAuditLog({ entityType: 'visit', entityId: visit.id, actorId: req.user.sub, action: 'viewed',
     metadata: { source: 'approved_note_export', format: req.query.format === 'json' ? 'json' : 'clipboard_view' } });
   if (req.query.format === 'json') {
@@ -324,9 +373,9 @@ visitsRouter.get('/visits/:id/handout', async (req, res) => {
     [req.params.id, req.user.sub]
   );
   const visit = rows[0];
-  if (!visit) return res.status(404).send('ویزیت یافت نشد');
+  if (!visit) return renderErrorPage(res, 404, 'ویزیت یافت نشد.');
   if (visit.status !== 'approved' || !visit.approved_content) {
-    return res.status(409).send('فقط ویزیت تأییدشده قابل چاپ برای بیمار است');
+    return renderErrorPage(res, 409, 'فقط ویزیت تأییدشده قابل چاپ برای بیمار است.');
   }
 
   const { rows: followUps } = await pool.query(

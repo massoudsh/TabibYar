@@ -6,6 +6,7 @@
   <title>داشبورد — طبیب‌یار</title>
   <link rel="stylesheet" href="/css/style.css" />
   <% if (typeof csrfToken !== 'undefined') { %><meta name="csrf-token" content="<%= csrfToken %>" /><% } %>
+  <%- include('partials/head-meta') %>
 </head>
 <body>
   <%- include('partials/header', { section: 'dashboard' }) %>
@@ -13,7 +14,7 @@
     <section class="welcome-row">
       <div>
         <p class="eyebrow">فضای کاری پزشک</p>
-        <h1>صبح بخیر، آمادهٔ ویزیت هستید؟</h1>
+        <h1><%= typeof greeting !== 'undefined' ? greeting : 'وقت بخیر' %>، آمادهٔ ویزیت هستید؟</h1>
         <p class="subtitle">کارهای مهم امروز را از همین‌جا ادامه دهید.</p>
       </div>
       <a class="button button-primary" href="/visits/new">+ ثبت ویزیت جدید</a>
@@ -26,7 +27,7 @@
         <strong><%= summary.today_visits %></strong>
         <span class="summary-link">ثبت ویزیت</span>
       </a>
-      <a class="glass glass-interactive summary-card" href="/visits/new">
+      <a class="glass glass-interactive summary-card" href="/visits?status=pending">
         <span class="summary-icon">◌</span>
         <span class="summary-label">در انتظار بازبینی</span>
         <strong><%= summary.pending_reviews %></strong>
@@ -64,11 +65,17 @@
         </ul>
       </div>
       <div class="bar-chart" role="img" aria-label="نمودار ستونی ویزیت‌های ثبت‌شده و تأییدشده در ۱۴ روز اخیر">
-        <% trend.forEach(function(point) { %>
+        <% trend.forEach(function(point) {
+          const visitsPct = Math.max(0, Math.min(100, Math.round((point.visits / trendMax) * 100)));
+          const approvedPct = Math.max(0, Math.min(100, Math.round((point.approved / trendMax) * 100)));
+        %>
           <div class="bar-group">
             <div class="bar-stack">
-              <span class="bar bar-visits" style="--bar-height: <%= Math.round((point.visits / trendMax) * 100) %>%" title="<%= toJalaliString(point.day) %>: <%= point.visits %> ویزیت"></span>
-              <span class="bar bar-approved" style="--bar-height: <%= Math.round((point.approved / trendMax) * 100) %>%" title="<%= toJalaliString(point.day) %>: <%= point.approved %> تأیید"></span>
+              <svg class="bar-svg" viewBox="0 0 24 100" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+                <title><%= toJalaliString(point.day) %>: <%= point.visits %> ویزیت، <%= point.approved %> تأیید</title>
+                <rect class="bar bar-visits" x="2" y="<%= 100 - visitsPct %>" width="9" height="<%= visitsPct %>"></rect>
+                <rect class="bar bar-approved" x="13" y="<%= 100 - approvedPct %>" width="9" height="<%= approvedPct %>"></rect>
+              </svg>
             </div>
             <span class="bar-value"><%= point.visits %></span>
             <span class="bar-label"><%= toJalaliString(point.day, { day: 'numeric', month: 'numeric' }) %></span>
@@ -92,15 +99,15 @@
         <% if (!followUps.length) { %><div class="empty-state"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12.3l2.6 2.6L16 9.5"/></svg><p>همهٔ پیگیری‌ها انجام شده‌اند.</p></div><% } %>
         <ul class="compact-list">
           <% followUps.forEach(function(item) { %>
-            <li><a href="/patients/<%= item.patient_id %>"><strong><%= item.description %></strong><span><%= item.patient_name %><% if (item.due_date) { %> · <%= new Date(item.due_date).toLocaleDateString('fa-IR') %><% } %></span></a></li>
+            <li><a href="/patients/<%= item.patient_id %>"><strong><%= item.description %></strong><span><%= item.patient_name %><% if (item.due_date) { %> · <%= toJalaliString(item.due_date) %><% } %></span></a></li>
           <% }) %>
         </ul>
       </div>
       <div class="glass dashboard-panel">
-        <div class="panel-heading"><div><p class="eyebrow">آخرین فعالیت</p><h2>ویزیت‌های اخیر</h2></div><a href="/patients">بیماران</a></div>
+        <div class="panel-heading"><div><p class="eyebrow">آخرین فعالیت</p><h2>ویزیت‌های اخیر</h2></div><a href="/visits">همه</a></div>
         <ul class="compact-list">
           <% recentVisits.forEach(function(visit) { %>
-            <li><a href="/visits/<%= visit.id %>/review"><strong><%= visit.patient_name %></strong><span><%= new Date(visit.visit_date).toLocaleDateString('fa-IR') %> · <span class="status-badge" data-status="<%= visit.status %>"><%= visit.status === 'approved' ? 'تأییدشده' : 'نیازمند بازبینی' %></span></span></a></li>
+            <li><a href="/visits/<%= visit.id %>/review"><strong><%= visit.patient_name %></strong><span><%= toJalaliString(visit.visit_date) %> · <span class="status-badge" data-status="<%= visit.status %>"><%= visitStatusLabels[visit.status] || 'نامشخص' %></span></span></a></li>
           <% }) %>
         </ul>
       </div>

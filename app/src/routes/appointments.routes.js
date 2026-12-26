@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { pool } from '../db/pool.js';
 import { writeAuditLog } from '../lib/audit.js';
+import { renderErrorPage } from '../lib/httpError.js';
 import { authenticate } from '../middleware/authenticate.js';
 import { atTehran, appointmentLabels, appointmentWindow, durations, isUuid, shiftDay,
   suggestedSlots, timeInTehran, todayInTehran, validDay } from '../services/appointments.js';
@@ -73,7 +74,7 @@ async function change(req, res, day, operation, status, action = 'edited') {
 
 appointmentsRouter.post('/appointments', async (req, res) => {
   const { patient_id: patientId, intent } = req.body;
-  if (!isUuid(patientId) || !['book', 'wait'].includes(intent)) return res.status(400).send('بیمار یا اقدام نامعتبر است.');
+  if (!isUuid(patientId) || !['book', 'wait'].includes(intent)) return renderErrorPage(res, 400, 'بیمار یا اقدام نامعتبر است.');
   const day = validDay(req.body.day) || todayInTehran();
   const status = intent === 'wait' ? 'waiting' : 'booked';
   const window = status === 'booked' ? appointmentWindow(req.body) : null;
@@ -86,12 +87,12 @@ appointmentsRouter.post('/appointments', async (req, res) => {
 });
 
 appointmentsRouter.post('/appointments/:id/schedule', async (req, res) => {
-  if (!isUuid(req.params.id)) return res.status(404).send('موردی پیدا نشد.');
+  if (!isUuid(req.params.id)) return renderErrorPage(res, 404, 'موردی پیدا نشد.');
   const day = validDay(req.body.day) || todayInTehran();
   const window = appointmentWindow(req.body);
   if (!window) return res.redirect(303, `${agendaUrl(day)}&result=invalid`);
   const revision = revisionFrom(req.body.revision);
-  if (revision === null) return res.status(400).send('نسخهٔ نوبت نامعتبر است.');
+  if (revision === null) return renderErrorPage(res, 400, 'نسخهٔ نوبت نامعتبر است.');
   return change(req, res, day, client => client.query(
     `UPDATE appointments a SET status = 'booked', starts_at = $4, ends_at = $5, revision = a.revision + 1 FROM patients p
      WHERE a.id = $1 AND a.clinician_id = $2 AND p.id = a.patient_id AND p.clinic_id = $3
@@ -102,11 +103,11 @@ appointmentsRouter.post('/appointments/:id/schedule', async (req, res) => {
 
 const sourceStatus = new Map([['removed', 'waiting'], ['cancelled', 'booked'], ['attended', 'booked'], ['no_show', 'booked']]);
 appointmentsRouter.post('/appointments/:id/status', async (req, res) => {
-  if (!isUuid(req.params.id)) return res.status(404).send('موردی پیدا نشد.');
+  if (!isUuid(req.params.id)) return renderErrorPage(res, 404, 'موردی پیدا نشد.');
   const day = validDay(req.body.day) || todayInTehran();
   const status = req.body.status;
   const revision = revisionFrom(req.body.revision);
-  if (!sourceStatus.has(status) || revision === null) return res.status(400).send('وضعیت یا نسخهٔ نوبت نامعتبر است.');
+  if (!sourceStatus.has(status) || revision === null) return renderErrorPage(res, 400, 'وضعیت یا نسخهٔ نوبت نامعتبر است.');
   return change(req, res, day, client => client.query(
     `UPDATE appointments a SET status = $4, revision = a.revision + 1 FROM patients p
      WHERE a.id = $1 AND a.clinician_id = $2 AND p.id = a.patient_id AND p.clinic_id = $3 AND a.status = $5 AND a.revision = $6

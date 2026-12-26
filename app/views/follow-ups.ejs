@@ -6,6 +6,7 @@
   <title>پیگیری‌ها — طبیب‌یار</title>
   <link rel="stylesheet" href="/css/style.css" />
   <% if (typeof csrfToken !== 'undefined') { %><meta name="csrf-token" content="<%= csrfToken %>" /><% } %>
+  <%- include('partials/head-meta') %>
 </head>
 <body>
   <%- include('partials/header', { section: 'follow-ups' }) %>
@@ -36,7 +37,7 @@
               <summary>زمان‌بندی پیامک</summary>
               <form method="post" action="/follow-ups/<%= item.id %>/reminders">
                 <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
-                <label>زمان ارسال
+                <label>زمان ارسال (به وقت تهران)
                   <input type="datetime-local" name="scheduled_for" required />
                 </label>
                 <label>متن یادآوری

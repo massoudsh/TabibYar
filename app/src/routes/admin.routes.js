@@ -7,7 +7,7 @@ import { hashPassword } from '../lib/auth.js';
 import { writeAuditLog } from '../lib/audit.js';
 
 export const adminRouter = Router();
-adminRouter.use(authenticate, requireRole('admin'));
+adminRouter.use('/admin', authenticate, requireRole('admin'));
 
 adminRouter.get('/admin/analytics', async (req, res) => {
   const { rows } = await pool.query(

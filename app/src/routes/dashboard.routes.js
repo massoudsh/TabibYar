@@ -1,10 +1,10 @@
 import { Router } from 'express';
 import { pool } from '../db/pool.js';
 import { authenticate } from '../middleware/authenticate.js';
-import { atTehran, shiftDay, timeInTehran, todayInTehran } from '../services/appointments.js';
+import { atTehran, greetingInTehran, shiftDay, timeInTehran, todayInTehran } from '../services/appointments.js';
 
 export const dashboardRouter = Router();
-dashboardRouter.use(authenticate);
+dashboardRouter.use('/dashboard', authenticate);
 
 dashboardRouter.get('/dashboard', async (req, res) => {
   const day = todayInTehran();
@@ -72,6 +72,7 @@ dashboardRouter.get('/dashboard', async (req, res) => {
     trendMax,
     appointments: appointmentResult.rows,
     timeInTehran,
+    greeting: greetingInTehran(),
     clinician: req.user,
   });
 });

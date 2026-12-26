@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ویزیت‌ها — طبیب‌یار</title>
+  <link rel="stylesheet" href="/css/style.css" />
+  <% if (typeof csrfToken !== 'undefined') { %><meta name="csrf-token" content="<%= csrfToken %>" /><% } %>
+  <%- include('partials/head-meta') %>
+</head>
+<body>
+  <%- include('partials/header', { section: 'visits' }) %>
+  <main id="main-content" class="visits-page">
+    <section class="page-heading">
+      <div>
+        <p class="eyebrow">پرونده‌های بالینی</p>
+        <h1>ویزیت‌ها</h1>
+        <p class="subtitle">پیش‌نویس‌های در انتظار بازبینی را کامل کنید و یادداشت‌های تأییدشده را مرور کنید.</p>
+      </div>
+      <a class="button button-primary" href="/visits/new">+ ثبت ویزیت جدید</a>
+    </section>
+
+    <nav class="filter-tabs" aria-label="فیلتر وضعیت ویزیت‌ها">
+      <a href="/visits?status=pending" <%- filter === 'pending' ? 'aria-current="page"' : '' %>>
+        در انتظار بازبینی <span class="tab-count"><%= counts.pending %></span>
+      </a>
+      <a href="/visits?status=approved" <%- filter === 'approved' ? 'aria-current="page"' : '' %>>
+        تأییدشده <span class="tab-count"><%= counts.approved %></span>
+      </a>
+      <a href="/visits?status=all" <%- filter === 'all' ? 'aria-current="page"' : '' %>>
+        همه <span class="tab-count"><%= counts.total %></span>
+      </a>
+    </nav>
+
+    <% if (!visits.length) { %>
+      <div class="empty-state">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="4" y="3.5" width="16" height="17" rx="3"/><path d="M8 2.8v3M16 2.8v3M8 10h8M8 14h5"/></svg>
+        <% if (filter === 'pending') { %>
+          <p>ویزیت در انتظار بازبینی نیست؛ همه‌چیز کامل است.</p>
+          <a class="button button-secondary" href="/visits?status=all">دیدن همهٔ ویزیت‌ها</a>
+        <% } else if (filter === 'approved') { %>
+          <p>هنوز ویزیت تأییدشده‌ای ندارید.</p>
+          <a class="button button-secondary" href="/visits?status=pending">دیدن در انتظار بازبینی</a>
+        <% } else { %>
+          <p>هنوز ویزیتی ثبت نشده است.</p>
+          <a class="button button-primary" href="/visits/new">ثبت اولین ویزیت</a>
+        <% } %>
+      </div>
+    <% } else { %>
+      <ul class="glass card visit-queue">
+        <% visits.forEach(function(visit) { %>
+          <li class="visit-queue-item">
+            <a class="visit-queue-main" href="/visits/<%= visit.id %>/review">
+              <span class="visit-queue-patient"><%= visit.patient_name %></span>
+              <span class="list-meta"><%= toJalaliString(visit.visit_date) %></span>
+              <span class="visit-queue-badges">
+                <span class="status-badge" data-status="<%= visit.status %>"><%= visitStatusLabels[visit.status] || 'نامشخص' %></span>
+                <% if (visit.status === 'draft' && !visit.has_draft) { %>
+                  <span class="status-badge" data-status="processing">در حال پردازش</span>
+                <% } %>
+              </span>
+            </a>
+            <a class="button button-secondary visit-queue-action" href="/visits/<%= visit.id %>/review">
+              <%= visit.status === 'approved' ? 'مشاهده' : 'بازبینی' %>
+            </a>
+          </li>
+        <% }) %>
+      </ul>
+    <% } %>
+  </main>
+</body>
+</html>
