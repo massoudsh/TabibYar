@@ -12,12 +12,14 @@
     <header class="handout-header">
       <div>
         <p class="eyebrow"><%= visit.clinic_name %></p>
+        <% if (typeof clinic !== 'undefined' && clinic && clinic.tagline) { %><p class="handout-tagline"><%= clinic.tagline %></p><% } %>
         <h1>برگهٔ خلاصهٔ ویزیت</h1>
       </div>
       <div class="handout-meta">
         <p>بیمار: <strong><%= visit.patient_name %></strong></p>
         <p>تاریخ: <%= toJalaliString(visit.visit_date) %></p>
         <p>پزشک: <%= visit.clinician_name %></p>
+        <% if (typeof clinic !== 'undefined' && clinic && clinic.phone) { %><p>تلفن مطب: <strong dir="ltr"><%= clinic.phone %></strong></p><% } %>
       </div>
     </header>
 
@@ -64,6 +66,7 @@
     <% } %>
 
     <footer class="handout-footer">
+      <% if (typeof clinic !== 'undefined' && clinic && clinic.address) { %><p><strong>نشانی مطب:</strong> <%= clinic.address %></p><% } %>
       <p>این برگه خلاصهٔ یادداشت تأییدشدهٔ پزشک شماست و جایگزین ویزیت حضوری یا توصیهٔ تلفنی نیست.</p>
     </footer>
   </main>

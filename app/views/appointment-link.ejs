@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>لینک تأیید نوبت — طبیب‌یار</title>
+  <link rel="stylesheet" href="/css/style.css" />
+  <%- include('partials/head-meta') %>
+</head>
+<body>
+  <%- include('partials/header', { section: 'appointments' }) %>
+  <main id="main-content" class="page-stack">
+    <section class="page-heading">
+      <div>
+        <p class="eyebrow">لینک بیمار</p>
+        <h1>لینک تأیید یا لغو نوبت ساخته شد</h1>
+        <p class="subtitle">این لینک فقط یک بار نمایش داده می‌شود؛ آن را برای بیمار پیامک یا ارسال کنید.</p>
+      </div>
+      <a class="button button-secondary" href="/appointments?day=<%= day %>">بازگشت به نوبت‌ها</a>
+    </section>
+    <section class="glass card" aria-labelledby="link-heading">
+      <h2 id="link-heading">لینک امن نوبت</h2>
+      <p class="field-hint">تا <%= toJalaliString(expiresAt, { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Tehran' }) %> معتبر است و پس از تأیید یا لغو، باطل می‌شود.</p>
+      <label>نشانی لینک
+        <input type="text" readonly value="<%= linkPath %>" dir="ltr" aria-label="نشانی لینک تأیید نوبت" />
+      </label>
+      <p class="field-hint">این آدرس را با دامنهٔ همین سامانه کامل کنید؛ برای نمونه: <code dir="ltr">https://your-domain<%= linkPath %></code></p>
+    </section>
+  </main>
+</body>
+</html>

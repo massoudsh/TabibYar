@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>برنامهٔ روزانه — <%= toJalaliString(atTehran(day), { dateStyle: 'full', timeZone: 'Asia/Tehran' }) %></title>
+  <link rel="stylesheet" href="/css/style.css" />
+  <%- include('partials/head-meta') %>
+</head>
+<body class="handout-page">
+  <main id="main-content" class="handout">
+    <header class="handout-header">
+      <div>
+        <p class="eyebrow"><%= clinic && clinic.name ? clinic.name : 'طبیب‌یار' %></p>
+        <% if (clinic && clinic.tagline) { %><p class="handout-tagline"><%= clinic.tagline %></p><% } %>
+        <h1>برنامهٔ روزانهٔ نوبت‌ها</h1>
+      </div>
+      <div class="handout-meta">
+        <p>تاریخ: <strong><%= toJalaliString(atTehran(day), { dateStyle: 'full', timeZone: 'Asia/Tehran' }) %></strong></p>
+        <% if (clinicianName) { %><p>پزشک: <%= clinicianName %></p><% } %>
+        <% if (clinic && clinic.phone) { %><p>تلفن مطب: <strong dir="ltr"><%= clinic.phone %></strong></p><% } %>
+        <% if (clinic && clinic.address) { %><p>نشانی: <%= clinic.address %></p><% } %>
+      </div>
+    </header>
+
+    <% if (!entries.length) { %>
+      <p>برای این روز نوبتی ثبت نشده است.</p>
+    <% } else { %>
+      <table class="handout-table">
+        <thead><tr><th scope="col">ساعت</th><th scope="col">بیمار</th><th scope="col">وضعیت</th><th scope="col">تلفن</th></tr></thead>
+        <tbody>
+          <% entries.forEach(entry => { %>
+            <tr>
+              <td dir="ltr"><%= timeInTehran(entry.starts_at) %> تا <%= timeInTehran(entry.ends_at) %></td>
+              <td><%= entry.full_name %></td>
+              <td><%= appointmentLabels[entry.status] %></td>
+              <td dir="ltr"><%= entry.phone || '—' %></td>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    <% } %>
+
+    <footer class="handout-footer">
+      <p>این برنامه توسط طبیب‌یار تولید شده است.</p>
+    </footer>
+  </main>
+
+  <div class="handout-actions no-print">
+    <button type="button" class="button button-primary" data-print>چاپ</button>
+    <a class="btn-secondary" href="/appointments?day=<%= day %>">بازگشت به نوبت‌ها</a>
+    <a class="btn-secondary" href="/appointments/week?day=<%= day %>">نمای هفتگی</a>
+  </div>
+  <script src="/js/handout.js"></script>
+</body>
+</html>

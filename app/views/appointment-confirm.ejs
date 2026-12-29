@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>تأیید نوبت — <%= appointment.clinic_name || 'طبیب‌یار' %></title>
+  <link rel="stylesheet" href="/css/style.css" />
+  <%- include('partials/head-meta') %>
+</head>
+<body class="error-page">
+  <div class="ambient" aria-hidden="true"></div>
+  <main id="main-content" class="error-shell">
+    <section class="glass-strong error-card appointment-confirm-card">
+      <p class="eyebrow"><%= appointment.clinic_name || 'طبیب‌یار' %></p>
+      <% if (done === 'confirmed') { %>
+        <h1>نوبت شما تأیید شد</h1>
+        <p class="subtitle">از اینکه نوبت را تأیید کردید سپاسگزاریم. در زمان مقرر مراجعه کنید.</p>
+      <% } else if (done === 'cancelled') { %>
+        <h1>نوبت شما لغو شد</h1>
+        <p class="subtitle">نوبت شما لغو شد. برای هماهنگی زمان جدید با مطب تماس بگیرید.</p>
+      <% } else { %>
+        <h1>تأیید یا لغو نوبت</h1>
+        <p class="subtitle">لطفاً نوبت خود را تأیید کنید یا در صورت عدم امکان حضور، آن را لغو کنید.</p>
+      <% } %>
+      <dl class="confirm-details">
+        <div><dt>بیمار</dt><dd><%= appointment.patient_name %></dd></div>
+        <div><dt>پزشک</dt><dd><%= appointment.clinician_name %></dd></div>
+        <div><dt>تاریخ</dt><dd><%= toJalaliString(appointment.starts_at, { dateStyle: 'full', timeZone: 'Asia/Tehran' }) %></dd></div>
+        <div><dt>ساعت</dt><dd><%= timeInTehran(appointment.starts_at) %> تا <%= timeInTehran(appointment.ends_at) %></dd></div>
+        <% if (appointment.clinic_phone) { %><div><dt>تلفن مطب</dt><dd dir="ltr"><%= appointment.clinic_phone %></dd></div><% } %>
+      </dl>
+      <% if (!done) { %>
+        <form method="post" action="/appointments/confirm/<%= token %>" class="confirm-actions">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+          <button type="submit" name="decision" value="confirm" class="button button-primary">نوبت را تأیید می‌کنم</button>
+          <button type="submit" name="decision" value="cancel" class="btn-secondary">نمی‌توانم بیایم؛ لغو نوبت</button>
+        </form>
+      <% } %>
+    </section>
+  </main>
+</body>
+</html>

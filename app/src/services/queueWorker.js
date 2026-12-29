@@ -58,13 +58,27 @@ async function handleSendSmsReminder(job) {
   try {
     await client.query('BEGIN');
     const { rows } = await client.query(
-      `SELECT r.id, r.message, p.phone
+      `SELECT r.id, r.message, p.phone,
+              r.follow_up_id, r.appointment_id,
+              CASE WHEN r.appointment_id IS NOT NULL THEN a.status ELSE NULL END AS appointment_status,
+              CASE WHEN r.appointment_id IS NOT NULL THEN a.clinician_id ELSE NULL END AS appointment_clinician_id,
+              CASE WHEN r.appointment_id IS NOT NULL THEN c.reminder_lead_minutes ELSE NULL END AS reminder_lead_minutes,
+              CASE WHEN r.appointment_id IS NOT NULL THEN r.scheduled_for ELSE NULL END AS scheduled_for
        FROM sms_reminders r
-       JOIN follow_up_items f ON f.id = r.follow_up_id
-       JOIN visits v ON v.id = f.visit_id
-       JOIN patients p ON p.id = v.patient_id
+       LEFT JOIN follow_up_items f ON f.id = r.follow_up_id
+       LEFT JOIN visits v ON v.id = f.visit_id
+       LEFT JOIN appointments a ON a.id = r.appointment_id
+       LEFT JOIN clinicians cl ON cl.id = a.clinician_id
+       LEFT JOIN clinics c ON c.id = cl.clinic_id
+       JOIN patients p ON p.id = COALESCE(v.patient_id, a.patient_id)
        WHERE r.id = $1 AND r.status = 'scheduled' AND p.consent_recorded_at IS NOT NULL
-         AND v.status = 'approved' AND f.status = 'pending'
+         AND (
+           (r.follow_up_id IS NOT NULL AND v.status = 'approved' AND f.status = 'pending')
+           OR
+           (r.appointment_id IS NOT NULL AND a.status = 'booked'
+              AND a.starts_at > now()
+              AND r.scheduled_for <= a.starts_at - make_interval(mins => COALESCE(c.reminder_lead_minutes, 60)))
+         )
        FOR UPDATE`,
       [reminderId]
     );
@@ -83,9 +97,26 @@ async function handleSendSmsReminder(job) {
   }
 
   const { getSMSProvider } = await import('./smsAdapter.js');
-  await getSMSProvider().send(reminder.phone, reminder.message);
-  await pool.query(`UPDATE sms_reminders SET status = 'sent', sent_at = now() WHERE id = $1`, [reminder.id]);
-  await writeAuditLog({ entityType: 'sms_reminder', entityId: reminder.id, action: 'sent_to_patient', actorId: null });
+  try {
+    await getSMSProvider().send(reminder.phone, reminder.message);
+  } catch (err) {
+    // شکست ارسال را روی رکورد یادآوری ثبت می‌کنیم تا در «مرکز اعلان‌ها» دیده شود و
+    // job شکست‌خورده دوباره برای پیامک تکراری تلاش نکند.
+    await pool.query(
+      `UPDATE sms_reminders SET status = 'failed', failure_reason = $2, updated_at = now() WHERE id = $1`,
+      [reminder.id, 'sending_failed']
+    );
+    await writeAuditLog({
+      entityType: 'sms_reminder', entityId: reminder.id, action: 'edited', actorId: null,
+      metadata: { status: 'failed', followUpId: reminder.follow_up_id || null, appointmentId: reminder.appointment_id || null },
+    }).catch(() => {});
+    throw err;
+  }
+  await pool.query(`UPDATE sms_reminders SET status = 'sent', sent_at = now(), updated_at = now() WHERE id = $1`, [reminder.id]);
+  await writeAuditLog({
+    entityType: 'sms_reminder', entityId: reminder.id, action: 'sent_to_patient', actorId: null,
+    metadata: reminder.appointment_id ? { appointmentId: reminder.appointment_id, source: 'appointment_reminder' } : undefined,
+  });
 }
 
 const HANDLERS = {

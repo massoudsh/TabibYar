@@ -7,7 +7,7 @@ import { patientsRouter } from './routes/patients.routes.js';
 import { visitsRouter } from './routes/visits.routes.js';
 import { dashboardRouter } from './routes/dashboard.routes.js';
 import { adminRouter } from './routes/admin.routes.js';
-import { appointmentsRouter } from './routes/appointments.routes.js';
+import { appointmentsRouter, appointmentConfirmRouter } from './routes/appointments.routes.js';
 import { securityMiddleware, csrfProtection, normalizeIdentityFields } from './middleware/security.js';
 import { toJalaliString, visitStatusLabels, visitStatusLabel } from './lib/locale.js';
 import { prefersJson } from './lib/httpError.js';
@@ -17,7 +17,7 @@ import { isDemoMode } from './lib/config.js';
 import { DEFAULT_DEMO_PHONE, DEFAULT_DEMO_PASSWORD } from './db/seed-demo.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const routers = [authRouter, appointmentsRouter, dashboardRouter, patientsRouter, visitsRouter, adminRouter];
+const routers = [authRouter, appointmentsRouter, appointmentConfirmRouter, dashboardRouter, patientsRouter, visitsRouter, adminRouter];
 // Express 4 needs promise rejection forwarding on each registered route handler.
 for (const router of routers) {
   for (const layer of router.stack) {
@@ -75,6 +75,9 @@ export function createApp() {
     }
   }));
   app.get('/', (_req, res) => res.redirect('/dashboard'));
+  // مسیر عمومی تأیید/لغو نوبت با توکن؛ باید پیش از روترهای احراز هویت‌شده ثبت شود ولی خودش هم
+  // احراز هویت نمی‌خواهد؛ محدودیت نرخ در خود مسیر اعمال می‌شود.
+  app.use(appointmentConfirmRouter);
   for (const router of routers) app.use(router);
   app.use((req, res) => {
     if (prefersJson(req)) return res.status(404).json({ error: 'یافت نشد' });

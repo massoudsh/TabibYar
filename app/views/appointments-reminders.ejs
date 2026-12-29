@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>یادآوری‌ها — طبیب‌یار</title>
+  <link rel="stylesheet" href="/css/style.css" />
+  <%- include('partials/head-meta') %>
+</head>
+<body>
+  <%- include('partials/header', { section: 'reminders' }) %>
+  <main id="main-content" class="page-stack">
+    <section class="page-heading">
+      <div>
+        <p class="eyebrow">مرکز یادآوری‌ها</p>
+        <h1>یادآوری پیامکی نوبت‌ها</h1>
+        <p class="subtitle">برای نوبت‌های آینده پیامک یادآوری زمان‌بندی کنید و وضعیت ارسال را ببینید.</p>
+      </div>
+      <a class="button button-secondary" href="/appointments">نوبت‌ها</a>
+    </section>
+    <% if (message) { %><p class="glass card" role="<%= saved ? 'status' : 'alert' %>"><%= message %></p><% } %>
+
+    <section class="glass card" aria-labelledby="upcoming-heading">
+      <h2 id="upcoming-heading">نوبت‌های آینده</h2>
+      <% if (!upcoming.length) { %><p class="list-empty">نوبت آینده‌ای برای زمان‌بندی یادآوری وجود ندارد.</p><% } %>
+      <ul class="reminder-list">
+        <% upcoming.forEach(item => { %>
+          <li class="reminder-item">
+            <div>
+              <strong><%= item.full_name %></strong>
+              <div class="list-meta">
+                <%= toJalaliString(item.starts_at, { dateStyle: 'full', timeZone: 'Asia/Tehran' }) %> — <%= timeInTehran(item.starts_at) %>
+                <span class="status-badge" data-status="<%= item.status %>"><%= appointmentLabels[item.status] %></span>
+              </div>
+            </div>
+            <% if (!item.consent_recorded_at) { %>
+              <p class="field-hint">رضایت بیمار برای پیامک ثبت نشده است؛ ابتدا در پروندهٔ بیمار رضایت را ثبت کنید.</p>
+            <% } else if (item.has_reminder) { %>
+              <p class="field-hint">برای این نوبت از قبل یادآوری فعال ثبت شده است.</p>
+            <% } else { %>
+              <form class="reminder-form" method="post" action="/appointments/<%= item.id %>/reminders">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+                <label>زمان ارسال (به وقت تهران، اختیاری)
+                  <input type="datetime-local" name="scheduled_for" />
+                </label>
+                <p class="field-hint">اگر خالی بماند، بر اساس پیش‌فرض مطب (چند دقیقه قبل از نوبت) زمان‌بندی می‌شود.</p>
+                <button type="submit">زمان‌بندی یادآوری</button>
+              </form>
+            <% } %>
+          </li>
+        <% }) %>
+      </ul>
+    </section>
+
+    <section class="glass card" aria-labelledby="reminders-heading">
+      <h2 id="reminders-heading">یادآوری‌های ثبت‌شده</h2>
+      <% if (!reminders.length) { %><p class="list-empty">هنوز یادآوری نوبتی ثبت نشده است.</p><% } %>
+      <ul class="reminder-list">
+        <% reminders.forEach(reminder => { %>
+          <li class="reminder-item">
+            <div>
+              <strong><%= reminder.patient_name %></strong>
+              <span class="status-badge" data-status="<%= reminder.status %>"><%= reminderStatusLabels[reminder.status] || reminder.status %></span>
+              <div class="list-meta">
+                ارسال: <%= toJalaliString(reminder.scheduled_for, { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Tehran' }) %>
+                <% if (reminder.sent_at) { %> — ارسال‌شده در <%= toJalaliString(reminder.sent_at, { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Tehran' }) %><% } %>
+                <% if (reminder.starts_at) { %> — نوبت: <%= timeInTehran(reminder.starts_at) %><% } %>
+              </div>
+              <% if (reminder.failure_reason) { %><p class="field-hint">دلیل خطا: <%= reminder.failure_reason === 'sending_failed' ? 'ارسال پیامک ناموفق بود' : reminder.failure_reason %></p><% } %>
+              <p class="reminder-message"><%= reminder.message %></p>
+            </div>
+            <% if (reminder.status === 'scheduled' && reminder.appointment_id) { %>
+              <form method="post" action="/appointments/<%= reminder.appointment_id %>/reminders/<%= reminder.id %>/cancel">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+                <button type="submit" class="btn-secondary">لغو یادآوری</button>
+              </form>
+            <% } %>
+          </li>
+        <% }) %>
+      </ul>
+    </section>
+  </main>
+</body>
+</html>

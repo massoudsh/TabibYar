@@ -13,7 +13,12 @@
   <main id="main-content" class="appointments-page">
     <section class="page-heading">
       <div><p class="eyebrow">مدیریت مطب</p><h1>نوبت‌ها و صف انتظار</h1><p class="subtitle">برنامهٔ روزانهٔ شما، به وقت تهران. ثبت نوبت پیامکی ارسال نمی‌کند.</p></div>
-      <a class="button button-secondary" href="#book-appointment">ثبت نوبت</a>
+      <div class="appointment-actions">
+        <a class="button button-secondary" href="/appointments/week?day=<%= day %>">نمای هفتگی</a>
+        <a class="button button-secondary" href="/appointments/print?day=<%= day %>">برنامهٔ چاپی</a>
+        <a class="button button-secondary" href="/appointments/reminders">یادآوری‌ها</a>
+        <a class="button button-secondary" href="#book-appointment">ثبت نوبت</a>
+      </div>
     </section>
     <% if (message) { %><p class="glass card" role="<%= saved ? 'status' : 'alert' %>"><%= message %></p><% } %>
     <div class="appointments-layout">
@@ -57,6 +62,32 @@
                     <%- include('partials/appointment-slot', { date: bookingDay, time: '', duration: (new Date(entry.ends_at) - new Date(entry.starts_at))/60000 }) %>
                     <button type="submit">ثبت زمان جدید</button>
                   </form>
+                </details>
+                <details>
+                  <summary>تأیید و هماهنگی با بیمار</summary>
+                  <p class="field-hint">با ساختن لینک، بیمار می‌تواند نوبت را تأیید یا لغو کند؛ لینک ۷۲ ساعت اعتبار دارد.</p>
+                  <form method="post" action="/appointments/<%= entry.id %>/confirmation-link">
+                    <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+                    <input type="hidden" name="day" value="<%= day %>" />
+                    <button type="submit" class="btn-secondary">ساختن لینک تأیید / لغو نوبت</button>
+                  </form>
+                  <p><a href="/appointments/<%= entry.id %>/calendar.ics">دانلود فایل تقویم (.ics)</a></p>
+                </details>
+                <details>
+                  <summary>یادآوری پیامکی</summary>
+                  <% if (!entry.consent_recorded_at) { %>
+                    <p class="field-hint">رضایت بیمار برای پیامک ثبت نشده است؛ ابتدا در پروندهٔ بیمار رضایت را ثبت کنید.</p>
+                  <% } else { %>
+                    <form method="post" action="/appointments/<%= entry.id %>/reminders">
+                      <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+                      <label>زمان ارسال (به وقت تهران، اختیاری)
+                        <input type="datetime-local" name="scheduled_for" />
+                      </label>
+                      <p class="field-hint">اگر خالی بماند، بر اساس پیش‌فرض مطب زمان‌بندی می‌شود.</p>
+                      <button type="submit" class="btn-secondary">زمان‌بندی یادآوری</button>
+                    </form>
+                  <% } %>
+                  <p><a href="/appointments/reminders">مرکز یادآوری‌ها</a></p>
                 </details>
               <% } else if (entry.status === 'attended') { %>
                 <a href="/visits/new?patient=<%= entry.patient_id %>">ثبت ویزیت</a>

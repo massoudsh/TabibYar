@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>پروفایل مطب — طبیب‌یار</title>
+  <link rel="stylesheet" href="/css/style.css" />
+  <%- include('partials/head-meta') %>
+</head>
+<body>
+  <%- include('partials/header', { section: 'clinic' }) %>
+  <%
+    const days = ['sat', 'sun', 'mon', 'tue', 'wed', 'thu', 'fri'];
+    const dayLabels = { sat: 'شنبه', sun: 'یکشنبه', mon: 'دوشنبه', tue: 'سه‌شنبه', wed: 'چهارشنبه', thu: 'پنجشنبه', fri: 'جمعه' };
+    const hours = workingHours || null;
+    const rangesFor = key => (hours && Array.isArray(hours[key]) ? hours[key] : []);
+    const maxRanges = 10;
+  %>
+  <main id="main-content" class="page-stack">
+    <section class="page-heading">
+      <div>
+        <p class="eyebrow">تنظیمات مطب</p>
+        <h1>پروفایل مطب</h1>
+        <p class="subtitle">نام، شعار، تماس، ساعات کاری و پیش‌فرض زمان یادآوری پیامکی را تنظیم کنید.</p>
+      </div>
+      <a class="button button-secondary" href="/appointments">نوبت‌ها</a>
+    </section>
+    <% if (message) { %><p class="glass card" role="<%= saved ? 'status' : 'alert' %>"><%= message %></p><% } %>
+    <form class="glass card clinic-form" method="post" action="/admin/clinic">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+      <h2>اطلاعات پایه</h2>
+      <label>نام مطب
+        <input name="name" value="<%= clinic.name || '' %>" maxlength="120" minlength="2" required />
+      </label>
+      <label>شعار یا توضیح کوتاه
+        <input name="tagline" value="<%= clinic.tagline || '' %>" maxlength="200" />
+      </label>
+      <label>تلفن مطب
+        <input name="phone" value="<%= clinic.phone || '' %>" maxlength="20" dir="ltr" inputmode="tel" />
+      </label>
+      <label>نشانی
+        <textarea name="address" rows="2" maxlength="300"><%= clinic.address || '' %></textarea>
+      </label>
+      <label>رنگ اصلی
+        <input name="accent_color" value="<%= clinic.accent_color || '#087f73' %>" pattern="#[0-9a-fA-F]{6}" dir="ltr" required />
+      </label>
+      <p class="field-hint">کد رنگ شش‌رقمی مانند #087f73</p>
+      <label>یادآوری پیامکی چند دقیقه قبل از نوبت؟
+        <input type="number" name="reminder_lead_minutes" value="<%= clinic.reminder_lead_minutes ?? 60 %>" min="0" max="10080" required />
+      </label>
+      <p class="field-hint">عدد ۰ تا ۱۰۰۸۰ دقیقه (تا یک هفته). پیش‌فرض ۶۰ دقیقه.</p>
+
+      <h2>ساعات کاری</h2>
+      <p class="field-hint">برای هر روز تا ۱۰ بازه (مثلاً صبح و عصر) ثبت کنید. اگر همهٔ خانه‌ها خالی باشند، مطب «تعطیل» در نظر گرفته نمی‌شود و ساعات کاری نمایش داده نمی‌شود.</p>
+      <input type="hidden" name="hours_mode" value="custom" />
+      <% days.forEach(dayKey => { const ranges = rangesFor(dayKey); %>
+        <fieldset class="hours-day">
+          <legend><%= dayLabels[dayKey] %></legend>
+          <% for (let i = 0; i < maxRanges; i++) { const idx = String(i).padStart(2, '0'); const range = ranges[i] || null; %>
+            <div class="hours-row <%= i > 0 && !range ? 'hours-row-optional' : '' %>">
+              <label>از
+                <input type="time" name="hours_<%= dayKey %>_<%= idx %>_open" value="<%= range ? range.open : '' %>" />
+              </label>
+              <label>تا
+                <input type="time" name="hours_<%= dayKey %>_<%= idx %>_close" value="<%= range ? range.close : '' %>" />
+              </label>
+            </div>
+          <% } %>
+        </fieldset>
+      <% }) %>
+      <div class="appointment-actions">
+        <button type="submit" class="button button-primary">ذخیرهٔ پروفایل</button>
+        <a class="btn-secondary" href="/appointments">انصراف</a>
+      </div>
+    </form>
+  </main>
+</body>
+</html>

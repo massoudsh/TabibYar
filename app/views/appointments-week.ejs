@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>نمای هفتگی نوبت‌ها — طبیب‌یار</title>
+  <link rel="stylesheet" href="/css/style.css" />
+  <%- include('partials/head-meta') %>
+</head>
+<body>
+  <%- include('partials/header', { section: 'appointments' }) %>
+  <main id="main-content" class="page-stack">
+    <section class="page-heading">
+      <div>
+        <p class="eyebrow">برنامهٔ هفتگی</p>
+        <h1>هفتهٔ <%= toJalaliString(atTehran(weekStart), { dateStyle: 'medium', timeZone: 'Asia/Tehran' }) %></h1>
+        <p class="subtitle">نوبت‌های ثبت‌شده، مراجعه‌کرده و عدم مراجعه؛ به وقت تهران.</p>
+      </div>
+      <div class="appointment-actions">
+        <a class="button button-secondary" href="/appointments/week?day=<%= prevWeek %>">هفتهٔ قبل</a>
+        <a class="button button-secondary" href="/appointments/week">این هفته</a>
+        <a class="button button-secondary" href="/appointments/week?day=<%= nextWeek %>">هفتهٔ بعد</a>
+        <a class="button button-secondary" href="/appointments?day=<%= today %>">نمای روزانه</a>
+      </div>
+    </section>
+    <div class="week-grid">
+      <% days.forEach(dayCard => { %>
+        <section class="glass card week-day <%= dayCard.isToday ? 'is-today' : '' %>" aria-labelledby="day-<%= dayCard.date %>">
+          <header class="week-day-head">
+            <h2 id="day-<%= dayCard.date %>"><%= toJalaliString(atTehran(dayCard.date), { dateStyle: 'full', timeZone: 'Asia/Tehran' }) %></h2>
+            <% if (dayCard.isToday) { %><span class="clinic-state is-open">امروز</span><% } %>
+          </header>
+          <% if (!dayCard.entries.length) { %>
+            <p class="list-empty">نوبتی ثبت نشده است.</p>
+          <% } else { %>
+            <ul class="agenda-list">
+              <% dayCard.entries.forEach(entry => { %>
+                <li>
+                  <div class="agenda-summary">
+                    <strong><%= timeInTehran(entry.starts_at) %> تا <%= timeInTehran(entry.ends_at) %></strong>
+                    <a href="/patients/<%= entry.patient_id %>"><%= entry.full_name %></a>
+                    <span class="status-badge" data-status="<%= entry.status %>"><%= appointmentLabels[entry.status] %></span>
+                  </div>
+                </li>
+              <% }) %>
+            </ul>
+          <% } %>
+          <div class="appointment-actions">
+            <a class="button button-secondary" href="/appointments?day=<%= dayCard.date %>">نمای روز</a>
+            <a class="button button-secondary" href="/appointments/print?day=<%= dayCard.date %>">برنامهٔ چاپی</a>
+          </div>
+        </section>
+      <% }) %>
+    </div>
+  </main>
+</body>
+</html>

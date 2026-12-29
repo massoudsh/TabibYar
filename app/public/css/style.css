@@ -983,3 +983,79 @@ details p { white-space: pre-wrap; }
   .feature-list { display: none; }
   .auth-box { order: 1; width: 100%; }
 }
+
+/* ============================================================
+   پروفایل مطب، نمای هفتگی، یادآوری‌ها و صفحهٔ تأیید نوبت
+   ============================================================ */
+.brand-clinic {
+  display: inline-block;
+  margin-inline-start: var(--space-2);
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--color-primary-soft);
+  color: var(--color-primary-dark);
+  font-size: 0.72rem;
+  font-weight: 700;
+  vertical-align: middle;
+}
+.clinic-state {
+  flex: none;
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  font-size: 0.74rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.clinic-state.is-open { background: #e3f7ef; color: #0c6b4f; }
+.clinic-state.is-closed { background: #fdecec; color: #a12a2a; }
+
+.week-grid { display: grid; gap: var(--space-4); grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+.week-day { display: grid; gap: var(--space-3); align-content: start; }
+.week-day.is-today { border: 1px solid var(--color-primary); }
+.week-day-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.week-day-head h2 { margin: 0; font-size: 0.98rem; }
+.week-grid .agenda-list { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--space-2); }
+.week-grid .agenda-summary { flex-wrap: wrap; }
+
+.reminder-list { display: grid; gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
+.reminder-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-subtle);
+}
+.reminder-item > div { display: grid; gap: 4px; min-width: 0; flex: 1 1 240px; }
+.reminder-message { margin: 4px 0 0; padding: var(--space-2); border-radius: var(--radius-sm, 8px); background: var(--surface, rgba(0,0,0,.03)); font-size: 0.82rem; color: var(--color-text-muted); }
+.reminder-form { display: grid; gap: var(--space-2); max-width: 320px; }
+
+.clinic-form { display: grid; gap: var(--space-3); }
+.clinic-form label { display: grid; gap: 4px; }
+.clinic-form h2 { margin: var(--space-2) 0 0; font-size: 1rem; }
+.hours-day { margin: 0; padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius); display: grid; gap: var(--space-2); }
+.hours-day legend { padding-inline: var(--space-2); font-weight: 700; font-size: 0.88rem; }
+.hours-row { display: grid; grid-template-columns: repeat(2, minmax(0, 180px)); gap: var(--space-2); align-items: end; }
+.hours-row-optional { opacity: 0.55; }
+.hours-row-optional:focus-within { opacity: 1; }
+
+.appointment-confirm-card { width: min(100%, 520px); }
+.confirm-details { display: grid; gap: var(--space-2); margin: var(--space-4) 0; text-align: start; }
+.confirm-details > div { display: flex; justify-content: space-between; gap: var(--space-3); padding-bottom: var(--space-2); border-bottom: 1px solid var(--border); }
+.confirm-details dt { color: var(--color-text-muted); font-size: 0.85rem; }
+.confirm-details dd { margin: 0; font-weight: 700; }
+.confirm-actions { display: grid; gap: var(--space-2); margin-top: var(--space-3); }
+
+@media (max-width: 640px) {
+  .clinic-state { display: none; }
+  .hours-row { grid-template-columns: 1fr; }
+}
+
+@media print {
+  .app-header, .tabbar, .no-print, .demo-banner, .skip-link { display: none !important; }
+  body { background: #fff !important; }
+  .handout { padding: 0; }
+}
